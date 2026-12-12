@@ -1,0 +1,25 @@
+{
+  "name": "KeyCee\u2019s SmartSplit L. \u2014 Income Allocation & Savings Tracker",
+  "short_name": "SmartSplit L.",
+  "description": "Needs, Wants, and Savings & Growth allocation ledger with charts, CSV export, and Google Drive sync.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#F5F4EE",
+  "theme_color": "#9A8A18",
+  "icons": [
+    {
+      "src": "./icon-192.svg",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

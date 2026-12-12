@@ -1,0 +1,3637 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>KeyCee’s SmartSplit L. — Income Allocation &amp; Savings Tracker</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <!-- Google Identity Services (for Google Drive Sync) -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="./icon-192.svg" />
+  <meta name="theme-color" content="#9A8A18" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="SmartSplit L." />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    :root {
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+    }
+
+    html {
+      -webkit-text-size-adjust: 100%;
+      scroll-behavior: smooth;
+    }
+
+    body {
+      padding-left: var(--safe-left);
+      padding-right: var(--safe-right);
+      /* Reserve room for frozen bottom iOS tab bar + Home Indicator */
+      padding-bottom: calc(var(--safe-bottom) + 5.25rem);
+      background-color: #F5F4EE;
+      color: #171C16;
+    }
+
+    /* Prevent iOS Safari auto-zoom on form controls */
+    @media screen and (max-width: 640px) {
+      input,
+      select,
+      textarea {
+        font-size: 16px !important;
+      }
+    }
+
+    /* Sticky iOS Top Navigation Bar with Safe Area Top Inset */
+    #topHeaderBar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      padding-top: var(--safe-top);
+      background-color: rgba(255, 255, 250, 0.88);
+      backdrop-filter: saturate(180%) blur(20px);
+      -webkit-backdrop-filter: saturate(180%) blur(20px);
+      border-bottom: 0.5px solid rgba(120, 113, 53, 0.18);
+    }
+
+    /* Frozen Bottom iOS Tab Bar (UITabBar) */
+    #frozenTabBar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 40;
+      padding-left: calc(var(--safe-left) + 0.5rem);
+      padding-right: calc(var(--safe-right) + 0.5rem);
+      padding-top: 0.45rem;
+      padding-bottom: calc(var(--safe-bottom) + 0.45rem);
+      background-color: rgba(255, 255, 250, 0.9);
+      backdrop-filter: saturate(180%) blur(20px);
+      -webkit-backdrop-filter: saturate(180%) blur(20px);
+      border-top: 0.5px solid rgba(120, 113, 53, 0.2);
+      box-shadow: 0 -4px 16px -6px rgba(23, 28, 22, 0.1);
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* iOS Launch Screen Animation */
+    @keyframes iosLaunchScale {
+      0% { transform: scale(0.92); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    @keyframes splashBarFill {
+      0% { width: 0%; }
+      100% { width: 100%; }
+    }
+    .splash-logo-anim {
+      animation: iosLaunchScale 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .splash-progress-anim {
+      animation: splashBarFill 1.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Section & Tab Entrance Motion */
+    @keyframes iosViewEnter {
+      0% {
+        opacity: 0;
+        transform: translateY(8px) scale(0.992);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+    .ios-view-enter {
+      animation: iosViewEnter 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    /* Key-Jingle Micro-Tilt on Key Triggers */
+    @keyframes keyJingleTilt {
+      0% { transform: rotate(0deg) scale(1); }
+      28% { transform: rotate(-10deg) scale(1.06); }
+      62% { transform: rotate(6deg) scale(1.03); }
+      100% { transform: rotate(0deg) scale(1); }
+    }
+    .key-symbol-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease;
+    }
+    .key-trigger:hover .key-symbol-badge,
+    .key-trigger:active .key-symbol-badge,
+    .key-symbol-badge.is-jingling {
+      animation: keyJingleTilt 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Tactile Spring Press on Interactive Controls */
+    .ios-spring-btn {
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.18s ease, box-shadow 0.2s ease;
+    }
+    .ios-spring-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* Metric Value Update Pulse */
+    @keyframes valueHighlightPulse {
+      0% {
+        transform: scale(1);
+        color: #8A7B10;
+      }
+      45% {
+        transform: scale(1.025);
+        color: #1F8A5B;
+      }
+      100% {
+        transform: scale(1);
+      }
+    }
+    .value-updated-pulse {
+      animation: valueHighlightPulse 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Bottom Sheet & Banner Entrance */
+    @keyframes iosSheetSlideUp {
+      0% {
+        opacity: 0;
+        transform: translateY(24px);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    @keyframes iosBannerSlideIn {
+      0% {
+        opacity: 0;
+        transform: translateY(-6px) scale(0.985);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+    .ios-sheet-panel {
+      animation: iosSheetSlideUp 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .ios-banner-enter {
+      animation: iosBannerSlideIn 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    /* Active Bottom Tab Lift */
+    .workspace-tab svg,
+    .workspace-tab .tab-avatar-badge {
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .workspace-tab[aria-selected="true"] svg,
+    .workspace-tab[aria-selected="true"] .tab-avatar-badge {
+      transform: translateY(-1.5px) scale(1.06);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-[#F5F4EE] text-[#171C16] font-sans antialiased min-h-screen flex flex-col overflow-x-hidden">
+
+  <!-- Inline SVG Key & Action Symbol Sprite (#smartsplit-svg-defs) -->
+  <svg id="smartsplit-svg-defs" xmlns="http://www.w3.org/2000/svg" class="hidden" aria-hidden="true">
+    <defs>
+      <symbol id="icon-key-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="7.5" cy="15.5" r="4.5"/>
+        <path d="M10.85 12.15L20 3"/>
+        <path d="M17 6l2.5 2.5"/>
+        <path d="M14.5 8.5L17 11"/>
+      </symbol>
+      <symbol id="icon-key-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 3l7 3v5c0 4.6-2.9 8.7-7 10-4.1-1.3-7-5.4-7-10V6l7-3z"/>
+        <circle cx="12" cy="10.5" r="1.7"/>
+        <path d="M12 12.2V15"/>
+      </symbol>
+      <symbol id="icon-key-spark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="8" cy="15" r="4"/>
+        <path d="M11 12l8-8"/>
+        <path d="M16.5 6.5l2 2"/>
+        <path d="M19.5 13l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7.7-1.8z"/>
+      </symbol>
+      <symbol id="icon-key-vault" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="5" width="18" height="14" rx="3"/>
+        <circle cx="9.5" cy="12" r="2.5"/>
+        <path d="M12 12h6"/>
+        <path d="M16 12v2.5"/>
+      </symbol>
+      <symbol id="icon-key-sync" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="7" cy="15" r="3.5"/>
+        <path d="M10.2 12.6L16 7"/>
+        <path d="M15 5h5v5"/>
+        <path d="M20 5l-3.5 3.5"/>
+      </symbol>
+      <symbol id="icon-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+        <path d="M12 5v14M5 12h14"/>
+      </symbol>
+      <symbol id="icon-arrow-up-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M7 17L17 7"/>
+        <path d="M8 7h9v9"/>
+      </symbol>
+      <symbol id="icon-arrow-down-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M17 7L7 17"/>
+        <path d="M16 17H7V8"/>
+      </symbol>
+      <symbol id="icon-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <circle cx="11" cy="11" r="8"/>
+        <path d="m21 21-4.3-4.3"/>
+      </symbol>
+      <symbol id="icon-sliders" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/>
+        <line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/>
+        <line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/>
+        <line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/>
+      </symbol>
+      <symbol id="icon-layers" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <polygon points="12 2 2 7 12 12 22 7 12 2"/>
+        <polyline points="2 17 12 22 22 17"/>
+        <polyline points="2 12 12 17 22 12"/>
+      </symbol>
+      <symbol id="icon-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+        <polyline points="7 10 12 15 17 10"/>
+        <line x1="12" y1="15" x2="12" y2="3"/>
+      </symbol>
+      <symbol id="icon-upload" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+        <polyline points="17 8 12 3 7 8"/>
+        <line x1="12" y1="3" x2="12" y2="15"/>
+      </symbol>
+      <symbol id="icon-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="3 6 5 6 21 6"/>
+        <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+        <path d="M10 11v6M14 11v6"/>
+      </symbol>
+      <symbol id="icon-edit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+      </symbol>
+      <symbol id="icon-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="20 6 9 17 4 12"/>
+      </symbol>
+      <symbol id="icon-sparkles" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3z"/>
+        <path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z"/>
+      </symbol>
+      <symbol id="icon-chevron-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="9 18 15 12 9 6"/>
+      </symbol>
+    </defs>
+  </svg>
+
+  <!-- iOS Launch Splash Screen (#introSplashOverlay) -->
+  <div id="introSplashOverlay" class="fixed inset-0 z-[100] bg-[#F5F4EE] text-[#171C16] flex flex-col items-center justify-center px-6 transition-opacity duration-300">
+    <div class="max-w-xs w-full text-center space-y-5">
+      <div class="splash-logo-anim relative w-16 h-16 mx-auto rounded-[20px] bg-gradient-to-b from-[#B3A224] to-[#8A7B10] text-white flex items-center justify-center font-bold text-2xl shadow-lg shadow-[#9A8A18]/25">
+        <span id="splashLogoInitials">KC</span>
+        <span id="splashDriveSyncDot" class="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-[#FF3B30] ring-2 ring-[#F5F4EE] transition-colors duration-200"></span>
+      </div>
+      <div class="space-y-1">
+        <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#8A7B10]">SmartSplit Ledger</p>
+        <h2 class="text-xl font-bold tracking-tight text-[#171C16]">KeyCee’s SmartSplit L.</h2>
+        <p class="text-[13px] text-[#5A6358] inline-flex items-center justify-center gap-1.5">
+          <svg class="w-3.5 h-3.5 text-[#8A7B10]" aria-hidden="true"><use href="#icon-key-primary"/></svg>
+          <span>Needs · Wants · Savings &amp; Growth</span>
+        </p>
+      </div>
+      <div class="w-40 h-1 mx-auto rounded-full bg-[#2C3016]/10 overflow-hidden">
+        <div class="splash-progress-anim h-full bg-[#9A8A18] rounded-full"></div>
+      </div>
+      <button id="skipIntroSplashBtn" type="button" class="ios-spring-btn text-[13px] font-semibold text-[#8A7B10] active:opacity-60 transition cursor-pointer">
+        Skip
+      </button>
+    </div>
+  </div>
+
+  <!-- Translucent iOS Top Navigation Bar (#topHeaderBar) -->
+  <header id="topHeaderBar">
+    <div class="max-w-3xl mx-auto px-4 py-2.5 flex items-center justify-between gap-2">
+      <!-- Logo Badge with Top-Right Google Drive Sync Dot -->
+      <div class="flex items-center gap-2.5 min-w-0">
+        <button id="topDriveSyncBadge" type="button" title="Google Drive Sync: Off — Tap to connect" aria-label="Google Drive Sync Status" class="key-trigger ios-spring-btn relative w-9 h-9 rounded-[11px] bg-gradient-to-b from-[#B3A224] to-[#8A7B10] text-white flex items-center justify-center font-bold text-sm shadow-xs shrink-0 cursor-pointer">
+          <span id="headerLogoInitials">KC</span>
+          <span id="topDriveSyncDot" class="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-[#FF3B30] ring-2 ring-white shadow-2xs transition-colors duration-200"></span>
+        </button>
+        <div class="min-w-0">
+          <h1 class="text-[16px] sm:text-[17px] font-bold tracking-tight text-[#171C16] truncate flex items-center gap-1">
+            <span>KeyCee’s SmartSplit L.</span>
+            <svg class="w-3.5 h-3.5 text-[#8A7B10] shrink-0" aria-hidden="true"><use href="#icon-key-primary"/></svg>
+          </h1>
+          <p class="text-[11px] text-[#5A6358] truncate">
+            KeyCee’s SmartSplit L. · Allocation Ledger
+          </p>
+        </div>
+      </div>
+
+      <!-- Month & Year Selector, Add Entry, Overflow Menu -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <div class="flex items-center bg-[#F4F3E4] border border-[rgba(120,113,53,0.18)] rounded-full px-2 py-1">
+          <select id="monthSelect" aria-label="Select Month" class="bg-transparent text-[12px] sm:text-[13px] font-semibold text-[#2C3016] focus:outline-none py-0.5 pr-0.5 cursor-pointer">
+            <option value="0">Jan</option>
+            <option value="1">Feb</option>
+            <option value="2">Mar</option>
+            <option value="3">Apr</option>
+            <option value="4">May</option>
+            <option value="5">Jun</option>
+            <option value="6">Jul</option>
+            <option value="7">Aug</option>
+            <option value="8">Sep</option>
+            <option value="9">Oct</option>
+            <option value="10">Nov</option>
+            <option value="11">Dec</option>
+          </select>
+          <span class="text-[#5A6358]/50 text-xs">/</span>
+          <select id="yearSelect" aria-label="Select Year" class="bg-transparent text-[12px] sm:text-[13px] font-semibold text-[#2C3016] focus:outline-none py-0.5 cursor-pointer"></select>
+        </div>
+
+        <button id="openAddModalBtn" type="button" class="ios-spring-btn inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#9A8A18] hover:bg-[#8A7B10] active:bg-[#7A6C0C] text-white text-[12px] sm:text-[13px] font-semibold shadow-xs cursor-pointer">
+          <svg class="w-3.5 h-3.5" aria-hidden="true"><use href="#icon-plus"/></svg>
+          <span>Add Entry</span>
+        </button>
+
+        <div class="relative">
+          <button id="moreActionsBtn" type="button" aria-label="More Actions" class="ios-spring-btn w-8 h-8 rounded-full bg-[#F4F3E4] active:bg-[#EAE7C8] border border-[rgba(120,113,53,0.18)] text-[#2C3016] flex items-center justify-center cursor-pointer">
+            <svg class="w-4 h-4" aria-hidden="true"><use href="#icon-sliders"/></svg>
+          </button>
+          <div id="moreActionsMenu" class="hidden ios-banner-enter absolute right-0 mt-2 w-60 bg-white/95 backdrop-blur-xl rounded-2xl shadow-2xl border border-[rgba(120,113,53,0.18)] py-1 z-50 overflow-hidden">
+            <button id="menuEditSplitBtn" type="button" class="key-trigger w-full text-left px-3.5 py-2.5 text-[14px] font-normal text-[#171C16] active:bg-[#F4F3E4] border-b border-[rgba(120,113,53,0.12)] flex items-center justify-between gap-2 cursor-pointer">
+              <span class="inline-flex items-center gap-2">
+                <span class="key-symbol-badge w-6 h-6 rounded-lg bg-[#F4F3E4] text-[#8A7B10]"><svg class="w-3.5 h-3.5" aria-hidden="true"><use href="#icon-key-primary"/></svg></span>
+                <span>Adjust Split &amp; Shares</span>
+              </span>
+              <svg class="w-3.5 h-3.5 text-[#5A6358]" aria-hidden="true"><use href="#icon-chevron-right"/></svg>
+            </button>
+            <button id="menuManageItemsBtn" type="button" class="w-full text-left px-3.5 py-2.5 text-[14px] font-normal text-[#171C16] active:bg-[#F4F3E4] border-b border-[rgba(120,113,53,0.12)] flex items-center justify-between gap-2 cursor-pointer">
+              <span class="inline-flex items-center gap-2">
+                <span class="w-6 h-6 rounded-lg bg-[#F5F4EE] text-[#2C3016] inline-flex items-center justify-center"><svg class="w-3.5 h-3.5" aria-hidden="true"><use href="#icon-layers"/></svg></span>
+                <span>Manage Bucket Items</span>
+              </span>
+              <svg class="w-3.5 h-3.5 text-[#5A6358]" aria-hidden="true"><use href="#icon-chevron-right"/></svg>
+            </button>
+            <button id="menuExportCsvBtn" type="button" class="w-full text-left px-3.5 py-2.5 text-[14px] font-normal text-[#171C16] active:bg-[#F4F3E4] border-b border-[rgba(120,113,53,0.12)] flex items-center justify-between gap-2 cursor-pointer">
+              <span class="inline-flex items-center gap-2">
+                <span class="w-6 h-6 rounded-lg bg-[#F5F4EE] text-[#1F8A5B] inline-flex items-center justify-center"><svg class="w-3.5 h-3.5" aria-hidden="true"><use href="#icon-download"/></svg></span>
+                <span>Export Month CSV</span>
+              </span>
+              <svg class="w-3.5 h-3.5 text-[#5A6358]" aria-hidden="true"><use href="#icon-chevron-right"/></svg>
+            </button>
+            <button id="menuLoadSampleBtn" type="button" class="w-full text-left px-3.5 py-2.5 text-[14px] font-semibold text-[#8A7B10] active:bg-[#F4F3E4] border-b border-[rgba(120,113,53,0.12)] flex items-center justify-between gap-2 cursor-pointer">
+              <span class="inline-flex items-center gap-2">
+                <span class="w-6 h-6 rounded-lg bg-[#F4F3E4] text-[#8A7B10] inline-flex items-center justify-center"><svg class="w-3.5 h-3.5" aria-hidden="true"><use href="#icon-sparkles"/></svg></span>
+                <span>Load Sample Data</span>
+              </span>
+              <svg class="w-3.5 h-3.5 text-[#8A7B10]" aria-hidden="true"><use href="#icon-chevron-right"/></svg>
+            </button>
+            <button id="menuClearAllBtn" type="button" class="w-full text-left px-3.5 py-2.5 text-[14px] font-normal text-[#C93B3B] active:bg-[#F4F3E4] flex items-center justify-between gap-2 cursor-pointer">
+              <span class="inline-flex items-center gap-2">
+                <span class="w-6 h-6 rounded-lg bg-[#C93B3B]/10 text-[#C93B3B] inline-flex items-center justify-center"><svg class="w-3.5 h-3.5" aria-hidden="true"><use href="#icon-trash"/></svg></span>
+                <span>Clear All Data</span>
+              </span>
+              <svg class="w-3.5 h-3.5 text-[#C93B3B]" aria-hidden="true"><use href="#icon-chevron-right"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main iOS Grouped Workspace -->
+  <main id="mainWorkspace" class="flex-1 max-w-3xl w-full mx-auto px-4 pt-3 pb-6 space-y-4">
+
+    <!-- iOS Toast / Feedback Banner -->
+    <div id="feedbackBanner" class="hidden ios-banner-enter rounded-2xl px-4 py-3 text-[13px] font-medium border flex items-center justify-between gap-3 shadow-xs">
+      <div class="flex items-center gap-2 min-w-0">
+        <span id="feedbackBannerIcon" class="w-5 h-5 rounded-full bg-white/70 inline-flex items-center justify-center shrink-0">
+          <svg class="w-3.5 h-3.5" aria-hidden="true"><use href="#icon-check"/></svg>
+        </span>
+        <span id="feedbackBannerText" class="truncate"></span>
+      </div>
+      <button id="dismissFeedbackBtn" type="button" class="ios-spring-btn w-6 h-6 rounded-full bg-black/[0.06] flex items-center justify-center text-xs font-bold opacity-75 active:opacity-100 shrink-0 cursor-pointer">✕</button>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- VIEW 1: DASHBOARD (#viewDashboard)                        -->
+    <!-- ========================================================= -->
+    <section id="viewDashboard" class="ios-view-enter space-y-2.5">
+
+      <!-- Compact Single-Row Quick Expense Bar (#quickExpenseForm) -->
+      <form id="quickExpenseForm" class="key-trigger bg-white rounded-2xl p-2.5 border border-[rgba(120,113,53,0.16)] shadow-[0_1px_2px_rgba(23,28,22,0.03)] space-y-1.5">
+        <div class="flex items-center justify-between gap-2 px-0.5">
+          <span class="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[#8A7B10]">
+            <span class="key-symbol-badge w-4 h-4 rounded-md bg-[#F4F3E4] text-[#8A7B10]"><svg class="w-2.5 h-2.5" aria-hidden="true"><use href="#icon-key-spark"/></svg></span>
+            <span>Quick Expense</span>
+          </span>
+          <span id="quickCapHint" class="text-[10px] font-medium text-[#5A6358] truncate">Fast entry for selected month</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <div class="relative w-24 sm:w-28 shrink-0">
+            <span id="quickCurrencyPrefix" class="absolute left-2 top-1/2 -translate-y-1/2 text-[10px] font-semibold text-[#5A6358] pointer-events-none">GH₵</span>
+            <input id="quickAmountInput" type="number" step="0.01" min="0.01" placeholder="0.00" aria-label="Quick Expense Amount" class="w-full pl-8 pr-1.5 py-1.5 rounded-full bg-[#F5F4EE] border border-transparent focus:bg-white focus:border-[#9A8A18] focus:outline-none text-[13px] font-semibold tabular-nums text-[#171C16] transition" />
+          </div>
+          <select id="quickCategorySelect" aria-label="Quick Expense Category" class="min-w-0 flex-1 px-2.5 py-1.5 rounded-full bg-[#F5F4EE] border border-transparent focus:bg-white focus:border-[#9A8A18] focus:outline-none text-[12px] font-medium text-[#2C3016] truncate transition"></select>
+          <input id="quickNoteInput" type="text" placeholder="Note" aria-label="Quick Expense Note" class="hidden sm:block w-28 px-2.5 py-1.5 rounded-full bg-[#F5F4EE] border border-transparent focus:bg-white focus:border-[#9A8A18] focus:outline-none text-[12px] text-[#171C16] placeholder-[#5A6358] transition" />
+          <button type="submit" class="ios-spring-btn px-3 py-1.5 rounded-full bg-[#9A8A18] hover:bg-[#8A7B10] active:bg-[#7A6C0C] text-white text-[12px] font-semibold cursor-pointer shrink-0">
+            Log Expense
+          </button>
+        </div>
+      </form>
+
+      <!-- Summary Cards: Total Earnings Full-Width Above Compact 2-Column Grid -->
+      <div class="space-y-2.5">
+        <!-- Total Earnings (Full-Width Top Card) -->
+        <div class="key-trigger bg-white rounded-2xl px-3.5 py-3 border border-[rgba(120,113,53,0.16)] shadow-[0_1px_2px_rgba(23,28,22,0.03)] flex flex-col justify-between gap-1.5">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="key-symbol-badge w-5 h-5 rounded-lg bg-[#1F8A5B]/12 text-[#1F8A5B] shrink-0">
+                  <svg class="w-3 h-3" aria-hidden="true"><use href="#icon-key-primary"/></svg>
+                </span>
+                <p class="text-[10px] font-semibold uppercase tracking-wider text-[#1F8A5B]">Total Earnings</p>
+              </div>
+              <p id="monthlyIncomeValue" class="mt-1 text-[22px] sm:text-2xl font-bold tracking-tight text-[#171C16] tabular-nums leading-tight">GH₵0.00</p>
+              <p id="monthlyIncomeSub" class="text-[10px] text-[#5A6358]">Selected period income</p>
+            </div>
+            <span class="w-2 h-2 mt-1.5 rounded-full bg-[#1F8A5B] shrink-0"></span>
+          </div>
+          <div class="pt-1.5 border-t border-[rgba(120,113,53,0.12)] flex items-center justify-between gap-2 text-[10px]">
+            <span class="text-[#5A6358] tabular-nums truncate">
+              All-time: <strong id="allTimeIncomeValue" class="font-semibold text-[#2C3016]">GH₵0.00</strong>
+            </span>
+            <button type="button" data-alltime-toggle="income" class="alltime-toggle-btn ios-spring-btn px-2 py-0.5 rounded-full bg-[#F4F3E4] active:bg-[#EAE7C8] text-[10px] font-semibold text-[#8A7B10] cursor-pointer shrink-0">
+              Hide
+            </button>
+          </div>
+        </div>
+
+        <!-- Total Expenses & Remaining Balance (Compact 2-Column Grid) -->
+        <div class="grid grid-cols-2 gap-2.5">
+          <!-- Total Expenses -->
+          <div class="bg-white rounded-2xl p-3 border border-[rgba(120,113,53,0.16)] shadow-[0_1px_2px_rgba(23,28,22,0.03)] flex flex-col justify-between gap-1.5 min-w-0">
+            <div class="min-w-0">
+              <div class="flex items-center justify-between gap-1">
+                <span class="inline-flex items-center gap-1 min-w-0">
+                  <svg class="w-3 h-3 text-[#C93B3B] shrink-0" aria-hidden="true"><use href="#icon-arrow-up-right"/></svg>
+                  <p class="text-[10px] font-semibold uppercase tracking-wider text-[#C93B3B] truncate">Total Expenses</p>
+                </span>
+                <span class="w-2 h-2 rounded-full bg-[#C93B3B] shrink-0"></span>
+              </div>
+              <p id="monthlyExpenseValue" class="mt-0.5 text-[16px] sm:text-lg font-bold tracking-tight text-[#171C16] tabular-nums truncate leading-snug">GH₵0.00</p>
+              <p id="monthlyExpenseSub" class="text-[10px] text-[#5A6358] truncate">Outflows this month</p>
+            </div>
+            <div class="pt-1.5 border-t border-[rgba(120,113,53,0.12)] flex items-center justify-between gap-1 text-[10px]">
+              <span class="text-[#5A6358] tabular-nums truncate">
+                All-time: <strong id="allTimeExpenseValue" class="font-semibold text-[#2C3016]">GH₵0.00</strong>
+              </span>
+              <button type="button" data-alltime-toggle="expense" class="alltime-toggle-btn ios-spring-btn px-2 py-0.5 rounded-full bg-[#F4F3E4] active:bg-[#EAE7C8] text-[10px] font-semibold text-[#8A7B10] cursor-pointer shrink-0">
+                Hide
+              </button>
+            </div>
+          </div>
+
+          <!-- Remaining Balance -->
+          <div class="key-trigger bg-white rounded-2xl p-3 border border-[rgba(120,113,53,0.16)] shadow-[0_1px_2px_rgba(23,28,22,0.03)] flex flex-col justify-between gap-1.5 min-w-0">
+            <div class="min-w-0">
+              <div class="flex items-center justify-between gap-1">
+                <span class="inline-flex items-center gap-1 min-w-0">
+                  <span class="key-symbol-badge w-4 h-4 rounded-md bg-[#F4F3E4] text-[#8A7B10] shrink-0">
+                    <svg class="w-2.5 h-2.5" aria-hidden="true"><use href="#icon-key-primary"/></svg>
+                  </span>
+                  <p class="text-[10px] font-semibold uppercase tracking-wider text-[#8A7B10] truncate">Remaining Balance</p>
+                </span>
+                <span class="w-2 h-2 rounded-full bg-[#9A8A18] shrink-0"></span>
+              </div>
+              <p id="monthlyRemainingValue" class="mt-0.5 text-[16px] sm:text-lg font-bold tracking-tight text-[#171C16] tabular-nums truncate leading-snug">GH₵0.00</p>
+              <p id="monthlyRemainingSub" class="text-[10px] text-[#5A6358] truncate">Income minus expenses</p>
+            </div>
+            <div class="pt-1.5 border-t border-[rgba(120,113,53,0.12)] flex items-center justify-between gap-1 text-[10px]">
+              <span class="text-[#5A6358] tabular-nums truncate">
+                All-time: <strong id="allTimeRemainingValue" class="font-semibold text-[#2C3016]">GH₵0.00</strong>
+              </span>
+              <button type="button" data-alltime-toggle="balance" class="alltime-toggle-btn ios-spring-btn px-2 py-0.5 rounded-full bg-[#F4F3E4] active:bg-[#EAE7C8] text-[10px] font-semibold text-[#8A7B10] cursor-pointer shrink-0">
+                Hide
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Targeted Income Allocation Card -->
+      <div class="bg-white rounded-2xl p-4 border border-[rgba(120,113,53,0.16)] shadow-[0_1px_2px_rgba(23,28,22,0.03)] space-y-3.5">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-[16px] font-bold tracking-tight text-[#171C16]">Targeted Income Allocation</h2>
+            <p id="allocationSubtitle" class="text-[12px] text-[#5A6358]">
+              Based on <span id="allocationIncomeBasis" class="font-semibold text-[#2C3016]">GH₵0.00</span> monthly income
+            </p>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button id="manageNeedsBtn" type="button" class="ios-spring-btn inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#F5F4EE] active:bg-[#EAE7C8] text-[#2C3016] text-[12px] font-semibold cursor-pointer">
+              <svg class="w-3.5 h-3.5" aria-hidden="true"><use href="#icon-layers"/></svg>
+              <span>Items</span>
+            </button>
+            <button id="editSplitSettingsBtn" type="button" class="key-trigger ios-spring-btn inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#F4F3E4] active:bg-[#EAE7C8] text-[#8A7B10] text-[12px] font-semibold cursor-pointer">
+              <span class="key-symbol-badge text-[#8A7B10]"><svg class="w-3.5 h-3.5" aria-hidden="true"><use href="#icon-key-primary"/></svg></span>
+              <span>Split %</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="splitValidationAlert" class="hidden rounded-xl bg-[#C67D16]/10 border border-[#C67D16]/30 px-3 py-2 text-xs text-[#9A5D0B] font-medium"></div>
+
+        <!-- Three Core Allocation Buckets -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-3">
+
+          <!-- 1. NEEDS (ESSENTIALS) -->
+          <div class="key-trigger rounded-2xl border border-[#1B6B7A]/20 bg-[#1B6B7A]/[0.05] p-3.5 flex flex-col justify-between gap-2.5 transition">
+            <div class="space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#1B6B7A]">
+                  <span class="key-symbol-badge w-5 h-5 rounded-lg bg-[#1B6B7A]/12 text-[#1B6B7A]"><svg class="w-3 h-3" aria-hidden="true"><use href="#icon-key-shield"/></svg></span>
+                  <span>1. Needs</span>
+                </span>
+                <span id="needsPctBadge" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#1B6B7A]/15 text-[#1B6B7A] tabular-nums">50%</span>
+              </div>
+              <div class="flex items-baseline justify-between gap-2">
+                <div>
+                  <p class="text-[10px] font-medium uppercase tracking-wide text-[#5A6358]">Target</p>
+                  <p id="needsTargetAmt" class="text-[17px] font-bold text-[#171C16] tabular-nums">GH₵0.00</p>
+                </div>
+                <div class="text-right">
+                  <p class="text-[10px] font-medium uppercase tracking-wide text-[#5A6358]">Spent</p>
+                  <p id="needsSpentAmt" class="text-[14px] font-semibold text-[#2C3016] tabular-nums">GH₵0.00</p>
+                </div>
+              </div>
+              <div class="w-full h-1.5 rounded-full bg-[#1B6B7A]/15 overflow-hidden">
+                <div id="needsProgressBar" class="h-full bg-[#1B6B7A] rounded-full transition-all duration-500 ease-out" style="width: 0%"></div>
+              </div>
+              <p id="needsRemainingText" class="text-[11px] font-medium text-[#1B6B7A] tabular-nums">GH₵0.00 remaining</p>
+            </div>
+            <details class="pt-2 border-t border-[#1B6B7A]/15 text-xs group">
+              <summary class="cursor-pointer list-none flex items-center justify-between text-[11px] font-semibold text-[#1B6B7A]">
+                <span>Item breakdown</span>
+                <span class="text-[10px] opacity-75">Show</span>
+              </summary>
+              <div id="needsItemsBreakdown" class="mt-2 space-y-1"></div>
+            </details>
+          </div>
+
+          <!-- 2. WANTS (LIFESTYLE) -->
+          <div class="key-trigger rounded-2xl border border-[#C67D16]/20 bg-[#C67D16]/[0.05] p-3.5 flex flex-col justify-between gap-2.5 transition">
+            <div class="space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#9A5D0B]">
+                  <span class="key-symbol-badge w-5 h-5 rounded-lg bg-[#C67D16]/15 text-[#9A5D0B]"><svg class="w-3 h-3" aria-hidden="true"><use href="#icon-key-spark"/></svg></span>
+                  <span>2. Wants</span>
+                </span>
+                <span id="wantsPctBadge" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#C67D16]/15 text-[#9A5D0B] tabular-nums">30%</span>
+              </div>
+              <div class="flex items-baseline justify-between gap-2">
+                <div>
+                  <p class="text-[10px] font-medium uppercase tracking-wide text-[#5A6358]">Target</p>
+                  <p id="wantsTargetAmt" class="text-[17px] font-bold text-[#171C16] tabular-nums">GH₵0.00</p>
+                </div>
+                <div class="text-right">
+                  <p class="text-[10px] font-medium uppercase tracking-wide text-[#5A6358]">Spent</p>
+                  <p id="wantsSpentAmt" class="text-[14px] font-semibold text-[#2C3016] tabular-nums">GH₵0.00</p>
+                </div>
+              </div>
+              <div class="w-full h-1.5 rounded-full bg-[#C67D16]/20 overflow-hidden">
+                <div id="wantsProgressBar" class="h-full bg-[#C67D16] rounded-full transition-all duration-500 ease-out" style="width: 0%"></div>
+              </div>
+              <p id="wantsRemainingText" class="text-[11px] font-medium text-[#9A5D0B] tabular-nums">GH₵0.00 remaining</p>
+            </div>
+            <details open class="pt-2 border-t border-[#C67D16]/15 text-xs">
+              <summary class="cursor-pointer list-none flex items-center justify-between text-[11px] font-semibold text-[#9A5D0B]">
+                <span>Sub-shares</span>
+                <span class="text-[10px] opacity-75">Toggle</span>
+              </summary>
+              <div id="wantsSharesBreakdown" class="mt-2 space-y-1.5"></div>
+            </details>
+          </div>
+
+          <!-- 3. SAVINGS & INVESTMENTS -->
+          <div class="key-trigger rounded-2xl border border-[#1F8A5B]/20 bg-[#1F8A5B]/[0.05] p-3.5 flex flex-col justify-between gap-2.5 transition">
+            <div class="space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#1F8A5B]">
+                  <span class="key-symbol-badge w-5 h-5 rounded-lg bg-[#1F8A5B]/15 text-[#1F8A5B]"><svg class="w-3 h-3" aria-hidden="true"><use href="#icon-key-vault"/></svg></span>
+                  <span>3. Savings &amp; Invest</span>
+                </span>
+                <span id="savingsPctBadge" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#1F8A5B]/15 text-[#1F8A5B] tabular-nums">20%</span>
+              </div>
+              <div class="flex items-baseline justify-between gap-2">
+                <div>
+                  <p class="text-[10px] font-medium uppercase tracking-wide text-[#5A6358]">Target</p>
+                  <p id="savingsTargetAmt" class="text-[17px] font-bold text-[#171C16] tabular-nums">GH₵0.00</p>
+                </div>
+                <div class="text-right">
+                  <p class="text-[10px] font-medium uppercase tracking-wide text-[#5A6358]">Allocated</p>
+                  <p id="savingsSpentAmt" class="text-[14px] font-semibold text-[#2C3016] tabular-nums">GH₵0.00</p>
+                </div>
+              </div>
+              <div class="w-full h-1.5 rounded-full bg-[#1F8A5B]/20 overflow-hidden">
+                <div id="savingsProgressBar" class="h-full bg-[#1F8A5B] rounded-full transition-all duration-500 ease-out" style="width: 0%"></div>
+              </div>
+              <p id="savingsRemainingText" class="text-[11px] font-medium text-[#1F8A5B] tabular-nums">GH₵0.00 remaining cap</p>
+            </div>
+            <details open class="pt-2 border-t border-[#1F8A5B]/15 text-xs">
+              <summary class="cursor-pointer list-none flex items-center justify-between text-[11px] font-semibold text-[#1F8A5B]">
+                <span>Tier shares</span>
+                <span class="text-[10px] opacity-75">Toggle</span>
+              </summary>
+              <div id="savingsTiersBreakdown" class="mt-2 space-y-1.5"></div>
+            </details>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Analytics Charts -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+        <div class="bg-white rounded-2xl p-4 border border-[rgba(120,113,53,0.16)] shadow-[0_1px_2px_rgba(23,28,22,0.03)]">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-[14px] font-bold text-[#171C16]">Spending by Category</h3>
+            <span class="text-[11px] text-[#8A7B10] font-medium">Tap slice to filter</span>
+          </div>
+          <div class="relative h-48 flex items-center justify-center">
+            <canvas id="categoryDoughnutChart"></canvas>
+            <p id="noCategoryChartMsg" class="hidden text-xs text-[#5A6358]">No expenses logged for this month yet.</p>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 border border-[rgba(120,113,53,0.16)] shadow-[0_1px_2px_rgba(23,28,22,0.03)]">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-[14px] font-bold text-[#171C16]">Income vs. Expenses (6 Months)</h3>
+            <span class="text-[11px] text-[#5A6358]">Monthly trend</span>
+          </div>
+          <div class="relative h-48 flex items-center justify-center">
+            <canvas id="monthlyTrendChart"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- VIEW 2: SAVINGS & GROWTH (#viewSavings)                    -->
+    <!-- ========================================================= -->
+    <section id="viewSavings" class="hidden ios-view-enter space-y-4">
+      <div class="bg-white rounded-2xl p-4 sm:p-5 border border-[rgba(120,113,53,0.16)] shadow-[0_1px_2px_rgba(23,28,22,0.03)] space-y-3.5">
+        <div class="flex items-center justify-between gap-2.5">
+          <div class="min-w-0">
+            <h2 class="text-[17px] font-bold tracking-tight text-[#171C16] truncate flex items-center gap-1.5">
+              <svg class="w-4 h-4 text-[#1F8A5B] shrink-0" aria-hidden="true"><use href="#icon-key-vault"/></svg>
+              <span>All-Time Savings &amp; Growth</span>
+            </h2>
+            <p class="text-[11px] sm:text-[12px] text-[#5A6358] truncate">Cumulative wealth across tiers or withdraw funds</p>
+          </div>
+          <button id="openWithdrawSavingsBtn" type="button" class="key-trigger ios-spring-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#1F8A5B] hover:bg-[#187049] text-white text-[12px] sm:text-[13px] font-semibold shadow-xs cursor-pointer shrink-0">
+            <span class="key-symbol-badge text-white"><svg class="w-3.5 h-3.5" aria-hidden="true"><use href="#icon-key-vault"/></svg></span>
+            <span>Take from Savings</span>
+          </button>
+        </div>
+
+        <!-- Net All-Time Savings Full-Width Above 2-Column Total Added & Total Taken Grid -->
+        <div class="space-y-2.5">
+          <div class="key-trigger rounded-2xl bg-[#1F8A5B]/[0.08] border border-[#1F8A5B]/20 px-3.5 py-3 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="key-symbol-badge w-5 h-5 rounded-lg bg-[#1F8A5B]/15 text-[#1F8A5B] shrink-0">
+                  <svg class="w-3 h-3" aria-hidden="true"><use href="#icon-key-vault"/></svg>
+                </span>
+                <p class="text-[10px] font-semibold uppercase tracking-wider text-[#1F8A5B]">Net All-Time Savings</p>
+              </div>
+              <p id="allTimeNetSavingsValue" class="mt-0.5 text-[22px] sm:text-2xl font-bold tracking-tight text-[#171C16] tabular-nums leading-tight">GH₵0.00</p>
+              <p class="text-[10px] text-[#1F8A5B]/90">Available across all tiers</p>
+            </div>
+            <span class="w-2.5 h-2.5 rounded-full bg-[#1F8A5B] shrink-0"></span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div class="rounded-2xl bg-[#F5F4EE] border border-[rgba(120,113,53,0.14)] p-3 flex flex-col justify-between gap-0.5 min-w-0">
+              <div class="flex items-center justify-between gap-1">
+                <span class="inline-flex items-center gap-1 min-w-0">
+                  <svg class="w-3 h-3 text-[#1F8A5B] shrink-0" aria-hidden="true"><use href="#icon-arrow-down-left"/></svg>
+                  <p class="text-[10px] font-semibold uppercase tracking-wider text-[#5A6358] truncate">Total Added</p>
+                </span>
+                <span class="w-2 h-2 rounded-full bg-[#1F8A5B] shrink-0"></span>
+              </div>
+              <p id="allTimeSavingsAddedValue" class="mt-0.5 text-[16px] sm:text-lg font-bold tracking-tight text-[#171C16] tabular-nums truncate leading-snug">GH₵0.00</p>
+              <p class="text-[10px] text-[#5A6358] truncate">All-time allocations</p>
+            </div>
+
+            <div class="rounded-2xl bg-[#F5F4EE] border border-[rgba(120,113,53,0.14)] p-3 flex flex-col justify-between gap-0.5 min-w-0">
+              <div class="flex items-center justify-between gap-1">
+                <span class="inline-flex items-center gap-1 min-w-0">
+                  <svg class="w-3 h-3 text-[#C93B3B] shrink-0" aria-hidden="true"><use href="#icon-arrow-up-right"/></svg>
+                  <p class="text-[10px] font-semibold uppercase tracking-wider text-[#5A6358] truncate">Total Taken</p>
+                </span>
+                <span class="w-2 h-2 rounded-full bg-[#C93B3B] shrink-0"></span>
+              </div>
+              <p id="allTimeSavingsWithdrawnValue" class="mt-0.5 text-[16px] sm:text-lg font-bold tracking-tight text-[#C93B3B] tabular-nums truncate leading-snug">GH₵0.00</p>
+              <p class="text-[10px] text-[#5A6358] truncate">All-time withdrawals</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tier Balances Grid (#savingsTierBalancesGrid: First tier full-width, remaining tiers in 2-column grid) -->
+        <div id="savingsTierBalancesGrid" class="space-y-2.5"></div>
+      </div>
+
+      <!-- Cumulative Growth Chart & Insights -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-3.5">
+        <div class="lg:col-span-2 bg-white rounded-2xl p-4 sm:p-5 border border-[rgba(120,113,53,0.16)] shadow-[0_1px_2px_rgba(23,28,22,0.03)]">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-[15px] font-bold text-[#171C16]">Cumulative Savings Growth</h3>
+            <span class="text-[11px] text-[#5A6358]">Net trajectory</span>
+          </div>
+          <div class="relative h-60 flex items-center justify-center">
+            <canvas id="savingsGrowthChart"></canvas>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 sm:p-5 border border-[rgba(120,113,53,0.16)] shadow-[0_1px_2px_rgba(23,28,22,0.03)] space-y-2.5">
+          <h3 class="text-[15px] font-bold text-[#171C16]">Savings Insights</h3>
+          <div id="savingsInsightsList" class="space-y-2.5 text-[13px]"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- VIEW 3: TRANSACTIONS / LEDGER (#viewTransactions)         -->
+    <!-- ========================================================= -->
+    <section id="viewTransactions" class="hidden ios-view-enter space-y-4">
+      <div class="bg-white rounded-2xl p-4 border border-[rgba(120,113,53,0.16)] shadow-[0_1px_2px_rgba(23,28,22,0.03)] space-y-3.5">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-[17px] font-bold tracking-tight text-[#171C16]">Ledger &amp; Transactions</h2>
+            <p id="txPeriodSubtitle" class="text-[12px] text-[#5A6358]">Entries for selected month</p>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button id="clearFiltersBtn" type="button" class="hidden ios-spring-btn px-3 py-1.5 rounded-full bg-[#F5F4EE] active:bg-[#EAE7C8] text-[#2C3016] text-[12px] font-semibold cursor-pointer">
+              Reset Filters
+            </button>
+            <button id="txTabAddBtn" type="button" class="ios-spring-btn inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-[#9A8A18] hover:bg-[#8A7B10] text-white text-[12px] font-semibold cursor-pointer">
+              <svg class="w-3.5 h-3.5" aria-hidden="true"><use href="#icon-plus"/></svg>
+              <span>New</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Search & Filter Controls -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <div class="relative">
+            <svg class="w-4 h-4 text-[#5A6358] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true"><use href="#icon-search"/></svg>
+            <input id="searchInput" type="text" placeholder="Search note or category..." aria-label="Search transactions" class="w-full pl-9 pr-3 py-2 rounded-xl bg-[#F5F4EE] border border-transparent focus:bg-white focus:border-[#9A8A18] focus:outline-none text-[14px] text-[#171C16] placeholder-[#5A6358] transition" />
+          </div>
+          <select id="typeFilterSelect" aria-label="Filter by type" class="px-3 py-2 rounded-xl bg-[#F5F4EE] border border-transparent focus:bg-white focus:border-[#9A8A18] focus:outline-none text-[14px] font-medium text-[#2C3016] transition">
+            <option value="all">All Types</option>
+            <option value="income">Income Only</option>
+            <option value="expense">Expenses Only</option>
+          </select>
+          <select id="categoryFilterSelect" aria-label="Filter by category" class="px-3 py-2 rounded-xl bg-[#F5F4EE] border border-transparent focus:bg-white focus:border-[#9A8A18] focus:outline-none text-[14px] font-medium text-[#2C3016] transition">
+            <option value="all">All Categories</option>
+          </select>
+        </div>
+
+        <!-- Transaction List -->
+        <div id="transactionList" class="divide-y divide-[rgba(120,113,53,0.12)]"></div>
+        <div id="emptyState" class="hidden py-10 text-center space-y-1">
+          <p class="text-[15px] font-semibold text-[#2C3016]">No matching transactions</p>
+          <p class="text-[12px] text-[#5A6358]">Try changing your month, search term, or filters.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- VIEW 4: PROFILE (#viewProfile)                            -->
+    <!-- ========================================================= -->
+    <section id="viewProfile" class="hidden ios-view-enter space-y-4">
+      <div class="bg-white rounded-2xl p-4 sm:p-5 border border-[rgba(120,113,53,0.16)] shadow-[0_1px_2px_rgba(23,28,22,0.03)] space-y-4">
+        <div class="flex items-center justify-between gap-3 pb-3.5 border-b border-[rgba(120,113,53,0.12)]">
+          <div class="flex items-center gap-3 min-w-0">
+            <div id="profileAvatarBadge" class="key-trigger w-12 h-12 rounded-full bg-gradient-to-b from-[#B3A224] to-[#8A7B10] text-white font-bold text-base flex items-center justify-center shadow-xs shrink-0">
+              KC
+            </div>
+            <div class="min-w-0">
+              <h2 id="profileDisplayTitle" class="text-[17px] font-bold text-[#171C16] truncate flex items-center gap-1.5">
+                <span>KeyCee’s SmartSplit L.</span>
+                <svg class="w-4 h-4 text-[#8A7B10] shrink-0" aria-hidden="true"><use href="#icon-key-primary"/></svg>
+              </h2>
+              <p id="profileDisplaySubtitle" class="text-[12px] text-[#5A6358] truncate">Personal Allocation Plan · Currency: GH₵</p>
+            </div>
+          </div>
+          <button id="profileOpenSplitBtn" type="button" class="key-trigger ios-spring-btn inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#F4F3E4] active:bg-[#EAE7C8] text-[#8A7B10] text-[12px] font-semibold cursor-pointer shrink-0">
+            <span class="key-symbol-badge text-[#8A7B10]"><svg class="w-3.5 h-3.5" aria-hidden="true"><use href="#icon-key-primary"/></svg></span>
+            <span>Split %</span>
+          </button>
+        </div>
+
+        <!-- Monthly Income Goal Progress -->
+        <div class="rounded-2xl bg-[#F5F4EE] border border-[rgba(120,113,53,0.14)] p-3.5 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5A6358]">Monthly Income Goal</span>
+            <span id="profileGoalProgressText" class="text-[12px] font-semibold text-[#2C3016] tabular-nums">GH₵0.00 earned this month</span>
+          </div>
+          <div class="w-full h-2 rounded-full bg-[#2C3016]/10 overflow-hidden">
+            <div id="profileGoalProgressBar" class="h-full bg-[#9A8A18] rounded-full transition-all duration-500 ease-out" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <!-- Profile Settings Form -->
+        <form id="profileSettingsForm" class="space-y-3.5">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="profileNameInput" class="block text-[12px] font-semibold text-[#2C3016] mb-1">Display Name</label>
+              <input id="profileNameInput" type="text" required placeholder="KeyCee’s SmartSplit L." class="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F4EE] border border-transparent focus:bg-white focus:border-[#9A8A18] focus:outline-none text-[14px] font-medium text-[#171C16] transition" />
+            </div>
+            <div>
+              <label for="profileRoleInput" class="block text-[12px] font-semibold text-[#2C3016] mb-1">Financial Focus</label>
+              <input id="profileRoleInput" type="text" placeholder="Personal Allocation Plan" class="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F4EE] border border-transparent focus:bg-white focus:border-[#9A8A18] focus:outline-none text-[14px] text-[#171C16] transition" />
+            </div>
+            <div>
+              <label for="profileIncomeGoalInput" class="block text-[12px] font-semibold text-[#2C3016] mb-1">Monthly Income Target</label>
+              <input id="profileIncomeGoalInput" type="number" step="0.01" min="0" placeholder="0.00" class="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F4EE] border border-transparent focus:bg-white focus:border-[#9A8A18] focus:outline-none text-[14px] font-semibold tabular-nums text-[#171C16] transition" />
+            </div>
+            <div>
+              <label for="profileCurrencySelect" class="block text-[12px] font-semibold text-[#2C3016] mb-1">Currency Symbol</label>
+              <select id="profileCurrencySelect" class="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F4EE] border border-transparent focus:bg-white focus:border-[#9A8A18] focus:outline-none text-[14px] font-semibold text-[#2C3016] transition">
+                <option value="GH₵">Ghana Cedi (GH₵)</option>
+                <option value="$">US Dollar ($)</option>
+                <option value="€">Euro (€)</option>
+                <option value="£">British Pound (£)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <button id="profileExportCsvBtn" type="button" class="ios-spring-btn inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#F5F4EE] active:bg-[#EAE7C8] text-[#2C3016] text-[13px] font-semibold cursor-pointer">
+              <svg class="w-3.5 h-3.5" aria-hidden="true"><use href="#icon-download"/></svg>
+              <span>Export Month CSV</span>
+            </button>
+            <button type="submit" class="ios-spring-btn inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-[#9A8A18] hover:bg-[#8A7B10] text-white text-[13px] font-semibold shadow-xs cursor-pointer">
+              <svg class="w-3.5 h-3.5" aria-hidden="true"><use href="#icon-check"/></svg>
+              <span>Save Profile</span>
+            </button>
+          </div>
+        </form>
+
+        <!-- Google Drive Sync & Backup Card (#gdriveSyncSection) -->
+        <div id="gdriveSyncSection" class="key-trigger pt-4 border-t border-[rgba(120,113,53,0.12)] space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-[15px] font-bold text-[#171C16] inline-flex items-center gap-1.5">
+                <span class="key-symbol-badge w-6 h-6 rounded-lg bg-[#F4F3E4] text-[#8A7B10]"><svg class="w-3.5 h-3.5" aria-hidden="true"><use href="#icon-key-sync"/></svg></span>
+                <span>Google Drive Sync &amp; Backup</span>
+              </h3>
+              <p class="text-[12px] text-[#5A6358]">Sync ledger JSON to Google Drive or save/import a backup file</p>
+            </div>
+            <span id="gdriveStatusBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#F5F4EE] text-[#2C3016]">
+              <span id="gdriveStatusDot" class="w-1.5 h-1.5 rounded-full bg-[#FF3B30]"></span>
+              <span id="gdriveStatusText">Off</span>
+            </span>
+          </div>
+
+          <div class="rounded-2xl bg-[#F5F4EE] border border-[rgba(120,113,53,0.14)] p-3.5 space-y-3">
+            <div>
+              <label for="gdriveClientIdInput" class="block text-[11px] font-semibold text-[#2C3016] mb-1">Google OAuth Client ID (Web App)</label>
+              <input id="gdriveClientIdInput" type="text" placeholder="1234567890-xxxxxxxx.apps.googleusercontent.com" class="w-full px-3 py-2 rounded-xl bg-white border border-[rgba(120,113,53,0.18)] focus:border-[#9A8A18] focus:outline-none text-xs font-mono text-[#171C16] transition" />
+              <p class="mt-1 text-[11px] text-[#5A6358]">Uses restricted <code class="text-[#2C3016]">drive.file</code> scope — only accesses <code class="text-[#2C3016]">eds-smartsplit-ledger.json</code>.</p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="gdriveConnectBtn" type="button" class="ios-spring-btn inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#2C3016] hover:bg-[#171C16] text-white text-[12px] font-semibold cursor-pointer">
+                <svg class="w-3.5 h-3.5" aria-hidden="true"><use href="#icon-key-sync"/></svg>
+                <span>Connect Google Drive</span>
+              </button>
+              <button id="gdrivePushBtn" type="button" disabled class="ios-spring-btn inline-flex items-center gap-1 px-3.5 py-2 rounded-full bg-[#9A8A18] disabled:opacity-40 hover:bg-[#8A7B10] text-white text-[12px] font-semibold cursor-pointer">
+                <svg class="w-3.5 h-3.5" aria-hidden="true"><use href="#icon-upload"/></svg>
+                <span>Sync Now to Drive</span>
+              </button>
+              <button id="gdrivePullBtn" type="button" disabled class="ios-spring-btn inline-flex items-center gap-1 px-3.5 py-2 rounded-full bg-[#1F8A5B] disabled:opacity-40 hover:bg-[#187049] text-white text-[12px] font-semibold cursor-pointer">
+                <svg class="w-3.5 h-3.5" aria-hidden="true"><use href="#icon-download"/></svg>
+                <span>Restore from Drive</span>
+              </button>
+            </div>
+
+            <div class="pt-2.5 border-t border-[rgba(120,113,53,0.14)] flex flex-wrap items-center justify-between gap-2">
+              <span id="gdriveLastSyncText" class="text-[11px] text-[#5A6358]">Or save/load a Drive-ready JSON file manually:</span>
+              <div class="flex items-center gap-2">
+                <button id="downloadBackupJsonBtn" type="button" class="ios-spring-btn inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white border border-[rgba(120,113,53,0.2)] active:bg-[#F4F3E4] text-[#171C16] text-[12px] font-semibold cursor-pointer">
+                  <svg class="w-3.5 h-3.5" aria-hidden="true"><use href="#icon-download"/></svg>
+                  <span>Save Backup JSON</span>
+                </button>
+                <label class="ios-spring-btn inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white border border-[rgba(120,113,53,0.2)] active:bg-[#F4F3E4] text-[#171C16] text-[12px] font-semibold cursor-pointer">
+                  <svg class="w-3.5 h-3.5" aria-hidden="true"><use href="#icon-upload"/></svg>
+                  <span>Import JSON</span>
+                  <input id="importBackupJsonInput" type="file" accept=".json,application/json" class="hidden" />
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ========================================================= -->
+  <!-- FROZEN BOTTOM iOS TAB BAR (#frozenTabBar)                 -->
+  <!-- ========================================================= -->
+  <nav id="frozenTabBar" aria-label="Primary Workspace Views">
+    <div id="workspaceTabStrip" class="max-w-lg mx-auto grid grid-cols-4 gap-1" role="tablist">
+      <button id="tabDashboardBtn" type="button" role="tab" aria-selected="true" data-tab="dashboard" class="workspace-tab flex flex-col items-center justify-center gap-0.5 rounded-xl text-[#8A7B10] transition cursor-pointer">
+        <svg class="w-6 h-6" aria-hidden="true"><use href="#icon-key-primary"/></svg>
+        <span class="text-[10px] font-semibold tracking-tight leading-none">Dashboard</span>
+      </button>
+
+      <button id="tabSavingsBtn" type="button" role="tab" aria-selected="false" data-tab="savings" class="workspace-tab flex flex-col items-center justify-center gap-0.5 rounded-xl text-[#5A6358] transition cursor-pointer">
+        <svg class="w-6 h-6" aria-hidden="true"><use href="#icon-key-vault"/></svg>
+        <span class="text-[10px] font-semibold tracking-tight leading-none">Savings</span>
+      </button>
+
+      <button id="tabTransactionsBtn" type="button" role="tab" aria-selected="false" data-tab="transactions" class="workspace-tab relative flex flex-col items-center justify-center gap-0.5 rounded-xl text-[#5A6358] transition cursor-pointer">
+        <div class="relative flex items-center justify-center">
+          <svg class="w-6 h-6" aria-hidden="true"><use href="#icon-layers"/></svg>
+          <span id="txCountBadge" class="absolute -top-1 -right-3.5 min-w-[16px] h-4 px-1 flex items-center justify-center text-[10px] font-bold rounded-full bg-[#C93B3B] text-white tabular-nums leading-none transition-transform duration-200">0</span>
+        </div>
+        <span class="text-[10px] font-semibold tracking-tight leading-none">Ledger</span>
+      </button>
+
+      <button id="tabProfileBtn" type="button" role="tab" aria-selected="false" data-tab="profile" class="workspace-tab flex flex-col items-center justify-center gap-0.5 rounded-xl text-[#5A6358] transition cursor-pointer">
+        <span id="headerProfileInitials" class="tab-avatar-badge w-6 h-6 rounded-full bg-[#9A8A18] text-white text-[10px] font-bold flex items-center justify-center">KC</span>
+        <span class="text-[10px] font-semibold tracking-tight leading-none">Profile</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 1: ADD / EDIT TRANSACTION (#entryModal)               -->
+  <!-- ========================================================= -->
+  <div id="entryModal" class="hidden fixed inset-0 z-50 bg-[#171C16]/45 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="ios-sheet-panel bg-white w-full sm:max-w-lg rounded-t-[28px] sm:rounded-[28px] px-5 pt-2.5 pb-[calc(env(safe-area-inset-bottom,0px)+1.25rem)] sm:p-6 shadow-2xl border border-[rgba(120,113,53,0.18)] max-h-[92vh] overflow-y-auto space-y-4">
+      <div class="w-9 h-1 rounded-full bg-[#2C3016]/20 mx-auto sm:hidden"></div>
+
+      <div class="flex items-center justify-between">
+        <h3 id="entryModalTitle" class="text-[18px] font-bold tracking-tight text-[#171C16] inline-flex items-center gap-2">
+          <span class="w-7 h-7 rounded-xl bg-[#F4F3E4] text-[#8A7B10] inline-flex items-center justify-center"><svg class="w-4 h-4" aria-hidden="true"><use href="#icon-key-primary"/></svg></span>
+          <span>Add Transaction</span>
+        </h3>
+        <button id="closeEntryModalBtn" type="button" class="ios-spring-btn w-8 h-8 rounded-full bg-[#F5F4EE] active:bg-[#EAE7C8] text-[#5A6358] font-bold flex items-center justify-center cursor-pointer">✕</button>
+      </div>
+
+      <!-- Segmented Type Control -->
+      <div class="grid grid-cols-2 gap-1 p-1 rounded-[12px] bg-[#F5F4EE] border border-[rgba(120,113,53,0.14)]">
+        <button id="typeExpenseBtn" type="button" class="ios-spring-btn inline-flex items-center justify-center gap-1.5 py-1.5 rounded-[9px] text-[13px] font-semibold bg-white text-[#C93B3B] shadow-xs cursor-pointer">
+          <svg class="w-3.5 h-3.5" aria-hidden="true"><use href="#icon-arrow-up-right"/></svg>
+          <span>Expense</span>
+        </button>
+        <button id="typeIncomeBtn" type="button" class="ios-spring-btn inline-flex items-center justify-center gap-1.5 py-1.5 rounded-[9px] text-[13px] font-semibold text-[#2C3016] cursor-pointer">
+          <svg class="w-3.5 h-3.5" aria-hidden="true"><use href="#icon-arrow-down-left"/></svg>
+          <span>Income</span>
+        </button>
+      </div>
+
+      <!-- Quick Category Chips (Expense) -->
+      <div id="quickChipsContainer" class="space-y-1.5">
+        <p class="text-[11px] font-semibold uppercase tracking-wider text-[#5A6358]">Quick Pick</p>
+        <div id="quickCategoryChips" class="flex flex-wrap gap-1.5"></div>
+      </div>
+
+      <!-- Savings Percentage Cap Notice -->
+      <div id="savingsCapBanner" class="hidden rounded-xl px-3.5 py-2.5 text-xs font-medium border"></div>
+
+      <form id="entryForm" class="space-y-3.5">
+        <input type="hidden" id="entryIdInput" />
+        <input type="hidden" id="entryTypeInput" value="expense" />
+
+        <div>
+          <label for="entryAmountInput" class="block text-[12px] font-semibold text-[#2C3016] mb-1">Amount</label>
+          <input id="entryAmountInput" type="number" step="0.01" min="0.01" required placeholder="0.00" class="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F4EE] border border-transparent focus:bg-white focus:border-[#9A8A18] focus:outline-none text-[16px] font-bold tabular-nums text-[#171C16] transition" />
+        </div>
+
+        <div>
+          <label for="entryCategoryInput" class="block text-[12px] font-semibold text-[#2C3016] mb-1">Category</label>
+          <select id="entryCategoryInput" required class="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F4EE] border border-transparent focus:bg-white focus:border-[#9A8A18] focus:outline-none text-[14px] font-medium text-[#2C3016] transition"></select>
+        </div>
+
+        <div>
+          <label for="entryDateInput" class="block text-[12px] font-semibold text-[#2C3016] mb-1">Date (2026–2053)</label>
+          <input id="entryDateInput" type="date" min="2026-01-01" max="2053-12-31" required class="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F4EE] border border-transparent focus:bg-white focus:border-[#9A8A18] focus:outline-none text-[14px] font-medium text-[#2C3016] transition" />
+        </div>
+
+        <div>
+          <label for="entryNoteInput" class="block text-[12px] font-semibold text-[#2C3016] mb-1">Note (Optional)</label>
+          <input id="entryNoteInput" type="text" placeholder="e.g., Weekly groceries or ETF deposit" class="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F4EE] border border-transparent focus:bg-white focus:border-[#9A8A18] focus:outline-none text-[14px] text-[#171C16] placeholder-[#5A6358] transition" />
+        </div>
+
+        <p id="formErrorMsg" class="hidden text-xs font-semibold text-[#C93B3B] bg-[#C93B3B]/10 border border-[#C93B3B]/25 rounded-xl px-3 py-2"></p>
+
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button id="cancelEntryBtn" type="button" class="ios-spring-btn px-4 py-2.5 rounded-full bg-[#F5F4EE] active:bg-[#EAE7C8] text-[#2C3016] text-[14px] font-semibold cursor-pointer">
+            Cancel
+          </button>
+          <button id="saveEntryBtn" type="submit" class="ios-spring-btn px-5 py-2.5 rounded-full bg-[#9A8A18] hover:bg-[#8A7B10] text-white text-[14px] font-semibold shadow-xs cursor-pointer">
+            Save Entry
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 2: ADJUST SPLIT % & SUB-SHARES (#splitModal)        -->
+  <!-- ========================================================= -->
+  <div id="splitModal" class="hidden fixed inset-0 z-50 bg-[#171C16]/45 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="ios-sheet-panel bg-white w-full sm:max-w-xl rounded-t-[28px] sm:rounded-[28px] px-5 pt-2.5 pb-[calc(env(safe-area-inset-bottom,0px)+1.25rem)] sm:p-6 shadow-2xl border border-[rgba(120,113,53,0.18)] max-h-[92vh] overflow-y-auto space-y-4">
+      <div class="w-9 h-1 rounded-full bg-[#2C3016]/20 mx-auto sm:hidden"></div>
+
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-[18px] font-bold tracking-tight text-[#171C16] inline-flex items-center gap-1.5">
+            <svg class="w-4 h-4 text-[#8A7B10]" aria-hidden="true"><use href="#icon-key-primary"/></svg>
+            <span>Allocation Split %</span>
+          </h3>
+          <p class="text-[12px] text-[#5A6358]">Core buckets total 100%; sub-shares total 100% each.</p>
+        </div>
+        <button id="closeSplitModalBtn" type="button" class="ios-spring-btn w-8 h-8 rounded-full bg-[#F5F4EE] active:bg-[#EAE7C8] text-[#5A6358] font-bold flex items-center justify-center cursor-pointer">✕</button>
+      </div>
+
+      <form id="splitSettingsForm" class="space-y-4">
+        <div class="rounded-2xl bg-[#F5F4EE] p-3.5 border border-[rgba(120,113,53,0.14)] space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-[#2C3016]">Core Income Split</span>
+            <span id="coreTotalBadge" class="px-2 py-0.5 rounded-full text-xs font-bold bg-[#1F8A5B]/15 text-[#1F8A5B] tabular-nums">Total: 100%</span>
+          </div>
+          <div class="grid grid-cols-3 gap-2.5">
+            <div>
+              <label for="splitNeedsInput" class="block text-[11px] font-semibold text-[#1B6B7A] mb-1">Needs %</label>
+              <input id="splitNeedsInput" type="number" min="0" max="100" step="1" class="w-full px-3 py-2 rounded-xl bg-white border border-[rgba(120,113,53,0.18)] text-sm font-bold tabular-nums text-[#171C16]" />
+            </div>
+            <div>
+              <label for="splitWantsInput" class="block text-[11px] font-semibold text-[#9A5D0B] mb-1">Wants %</label>
+              <input id="splitWantsInput" type="number" min="0" max="100" step="1" class="w-full px-3 py-2 rounded-xl bg-white border border-[rgba(120,113,53,0.18)] text-sm font-bold tabular-nums text-[#171C16]" />
+            </div>
+            <div>
+              <label for="splitSavingsInput" class="block text-[11px] font-semibold text-[#1F8A5B] mb-1">Savings %</label>
+              <input id="splitSavingsInput" type="number" min="0" max="100" step="1" class="w-full px-3 py-2 rounded-xl bg-white border border-[rgba(120,113,53,0.18)] text-sm font-bold tabular-nums text-[#171C16]" />
+            </div>
+          </div>
+        </div>
+
+        <div class="rounded-2xl bg-[#C67D16]/[0.05] p-3.5 border border-[#C67D16]/20 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-[#9A5D0B]">Wants Sub-Shares (of Wants %)</span>
+            <span id="wantsSubTotalBadge" class="px-2 py-0.5 rounded-full text-xs font-bold bg-[#C67D16]/15 text-[#9A5D0B] tabular-nums">Total: 100%</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label for="wantShareFamilyInput" class="block text-[11px] font-semibold text-[#2C3016] mb-1">Family Support &amp; Remittances %</label>
+              <input id="wantShareFamilyInput" type="number" min="0" max="100" step="1" class="w-full px-3 py-2 rounded-xl bg-white border border-[rgba(120,113,53,0.18)] text-sm font-bold tabular-nums text-[#171C16]" />
+            </div>
+            <div>
+              <label for="wantShareDiningInput" class="block text-[11px] font-semibold text-[#2C3016] mb-1">Dining Out &amp; Social Outings %</label>
+              <input id="wantShareDiningInput" type="number" min="0" max="100" step="1" class="w-full px-3 py-2 rounded-xl bg-white border border-[rgba(120,113,53,0.18)] text-sm font-bold tabular-nums text-[#171C16]" />
+            </div>
+            <div>
+              <label for="wantSharePersonalInput" class="block text-[11px] font-semibold text-[#2C3016] mb-1">Personal Care, Clothing &amp; Grooming %</label>
+              <input id="wantSharePersonalInput" type="number" min="0" max="100" step="1" class="w-full px-3 py-2 rounded-xl bg-white border border-[rgba(120,113,53,0.18)] text-sm font-bold tabular-nums text-[#171C16]" />
+            </div>
+            <div>
+              <label for="wantShareSubsInput" class="block text-[11px] font-semibold text-[#2C3016] mb-1">Subscriptions, Hobbies &amp; Buffer %</label>
+              <input id="wantShareSubsInput" type="number" min="0" max="100" step="1" class="w-full px-3 py-2 rounded-xl bg-white border border-[rgba(120,113,53,0.18)] text-sm font-bold tabular-nums text-[#171C16]" />
+            </div>
+          </div>
+        </div>
+
+        <div class="rounded-2xl bg-[#1F8A5B]/[0.05] p-3.5 border border-[#1F8A5B]/20 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-[#1F8A5B]">Savings Tiers (of Savings %)</span>
+            <span id="savingsSubTotalBadge" class="px-2 py-0.5 rounded-full text-xs font-bold bg-[#1F8A5B]/15 text-[#1F8A5B] tabular-nums">Total: 100%</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div>
+              <label for="savTierEmergencyInput" class="block text-[11px] font-semibold text-[#2C3016] mb-1">Emergency &amp; Short-Term %</label>
+              <input id="savTierEmergencyInput" type="number" min="0" max="100" step="1" class="w-full px-3 py-2 rounded-xl bg-white border border-[rgba(120,113,53,0.18)] text-sm font-bold tabular-nums text-[#171C16]" />
+            </div>
+            <div>
+              <label for="savTierFixedInput" class="block text-[11px] font-semibold text-[#2C3016] mb-1">Medium-Term Fixed Income %</label>
+              <input id="savTierFixedInput" type="number" min="0" max="100" step="1" class="w-full px-3 py-2 rounded-xl bg-white border border-[rgba(120,113,53,0.18)] text-sm font-bold tabular-nums text-[#171C16]" />
+            </div>
+            <div>
+              <label for="savTierWealthInput" class="block text-[11px] font-semibold text-[#2C3016] mb-1">Long-Term Wealth Growth %</label>
+              <input id="savTierWealthInput" type="number" min="0" max="100" step="1" class="w-full px-3 py-2 rounded-xl bg-white border border-[rgba(120,113,53,0.18)] text-sm font-bold tabular-nums text-[#171C16]" />
+            </div>
+          </div>
+        </div>
+
+        <p id="splitModalErrorMsg" class="hidden text-xs font-semibold text-[#C93B3B] bg-[#C93B3B]/10 border border-[#C93B3B]/25 rounded-xl px-3 py-2"></p>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <button id="resetDefaultSplitBtn" type="button" class="ios-spring-btn px-3.5 py-2 rounded-full bg-[#F5F4EE] active:bg-[#EAE7C8] text-[#2C3016] text-[12px] font-semibold cursor-pointer">
+            Reset Defaults
+          </button>
+          <div class="flex items-center gap-2">
+            <button id="cancelSplitModalBtn" type="button" class="ios-spring-btn px-4 py-2 rounded-full bg-[#F5F4EE] active:bg-[#EAE7C8] text-[#2C3016] text-[13px] font-semibold cursor-pointer">
+              Cancel
+            </button>
+            <button type="submit" class="ios-spring-btn px-4 py-2 rounded-full bg-[#9A8A18] hover:bg-[#8A7B10] text-white text-[13px] font-semibold shadow-xs cursor-pointer">
+              Save Split
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 3: MANAGE BUCKET ITEMS (#manageItemsModal)           -->
+  <!-- ========================================================= -->
+  <div id="manageItemsModal" class="hidden fixed inset-0 z-50 bg-[#171C16]/45 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="ios-sheet-panel bg-white w-full sm:max-w-xl rounded-t-[28px] sm:rounded-[28px] px-5 pt-2.5 pb-[calc(env(safe-area-inset-bottom,0px)+1.25rem)] sm:p-6 shadow-2xl border border-[rgba(120,113,53,0.18)] max-h-[92vh] overflow-y-auto space-y-4">
+      <div class="w-9 h-1 rounded-full bg-[#2C3016]/20 mx-auto sm:hidden"></div>
+
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-[18px] font-bold tracking-tight text-[#171C16] inline-flex items-center gap-1.5">
+            <svg class="w-4 h-4 text-[#8A7B10]" aria-hidden="true"><use href="#icon-layers"/></svg>
+            <span>Manage Bucket Items</span>
+          </h3>
+          <p class="text-[12px] text-[#5A6358]">Add or remove categories under Needs, Wants, and Savings</p>
+        </div>
+        <button id="closeManageItemsBtn" type="button" class="ios-spring-btn w-8 h-8 rounded-full bg-[#F5F4EE] active:bg-[#EAE7C8] text-[#5A6358] font-bold flex items-center justify-center cursor-pointer">✕</button>
+      </div>
+
+      <form id="addBucketItemForm" class="flex flex-col sm:flex-row gap-2">
+        <select id="newItemBucketSelect" aria-label="Target Bucket" class="px-3 py-2 rounded-xl bg-[#F5F4EE] border border-transparent text-[13px] font-semibold text-[#2C3016]">
+          <option value="wants">2. Wants (Lifestyle)</option>
+          <option value="savings">3. Savings &amp; Investments</option>
+          <option value="needs">1. Needs (Essentials)</option>
+        </select>
+        <input id="newItemNameInput" type="text" required placeholder="New item name..." aria-label="New Item Name" class="flex-1 px-3 py-2 rounded-xl bg-[#F5F4EE] border border-transparent focus:bg-white focus:border-[#9A8A18] focus:outline-none text-[14px] text-[#171C16]" />
+        <button type="submit" class="ios-spring-btn px-4 py-2 rounded-full bg-[#9A8A18] hover:bg-[#8A7B10] text-white text-[13px] font-semibold cursor-pointer">
+          Add Item
+        </button>
+      </form>
+
+      <p id="manageItemsErrorMsg" class="hidden text-xs font-semibold text-[#C93B3B] bg-[#C93B3B]/10 border border-[#C93B3B]/25 rounded-xl px-3 py-2"></p>
+
+      <div id="bucketItemsManagerLists" class="space-y-3.5"></div>
+
+      <div class="flex justify-end pt-1">
+        <button id="doneManageItemsBtn" type="button" class="ios-spring-btn px-5 py-2 rounded-full bg-[#9A8A18] hover:bg-[#8A7B10] text-white text-[13px] font-semibold cursor-pointer">
+          Done
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 4: TAKE FROM SAVINGS (#withdrawSavingsModal)         -->
+  <!-- ========================================================= -->
+  <div id="withdrawSavingsModal" class="hidden fixed inset-0 z-50 bg-[#171C16]/45 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="ios-sheet-panel bg-white w-full sm:max-w-md rounded-t-[28px] sm:rounded-[28px] px-5 pt-2.5 pb-[calc(env(safe-area-inset-bottom,0px)+1.25rem)] sm:p-6 shadow-2xl border border-[rgba(120,113,53,0.18)] space-y-4">
+      <div class="w-9 h-1 rounded-full bg-[#2C3016]/20 mx-auto sm:hidden"></div>
+
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-[18px] font-bold tracking-tight text-[#171C16] inline-flex items-center gap-1.5">
+            <svg class="w-4 h-4 text-[#1F8A5B]" aria-hidden="true"><use href="#icon-key-vault"/></svg>
+            <span>Take from Savings</span>
+          </h3>
+          <p class="text-[12px] text-[#5A6358]">Withdraw from a tier with available all-time balance</p>
+        </div>
+        <button id="closeWithdrawSavingsBtn" type="button" class="ios-spring-btn w-8 h-8 rounded-full bg-[#F5F4EE] active:bg-[#EAE7C8] text-[#5A6358] font-bold flex items-center justify-center cursor-pointer">✕</button>
+      </div>
+
+      <form id="withdrawSavingsForm" class="space-y-3.5">
+        <div>
+          <label for="withdrawTierSelect" class="block text-[12px] font-semibold text-[#2C3016] mb-1">Savings Tier</label>
+          <select id="withdrawTierSelect" class="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F4EE] border border-transparent focus:bg-white focus:border-[#1F8A5B] focus:outline-none text-[14px] font-medium text-[#2C3016]"></select>
+        </div>
+
+        <div>
+          <label for="withdrawAmountInput" class="block text-[12px] font-semibold text-[#2C3016] mb-1">Withdrawal Amount</label>
+          <input id="withdrawAmountInput" type="number" step="0.01" min="0.01" required placeholder="0.00" class="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F4EE] border border-transparent focus:bg-white focus:border-[#1F8A5B] focus:outline-none text-[16px] font-bold tabular-nums text-[#171C16]" />
+        </div>
+
+        <div>
+          <label for="withdrawNoteInput" class="block text-[12px] font-semibold text-[#2C3016] mb-1">Reason / Note</label>
+          <input id="withdrawNoteInput" type="text" placeholder="e.g., Car repair or travel" class="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F4EE] border border-transparent focus:bg-white focus:border-[#1F8A5B] focus:outline-none text-[14px] text-[#171C16] placeholder-[#5A6358]" />
+        </div>
+
+        <p id="withdrawErrorMsg" class="hidden text-xs font-semibold text-[#C93B3B] bg-[#C93B3B]/10 border border-[#C93B3B]/25 rounded-xl px-3 py-2"></p>
+
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button id="cancelWithdrawSavingsBtn" type="button" class="ios-spring-btn px-4 py-2.5 rounded-full bg-[#F5F4EE] active:bg-[#EAE7C8] text-[#2C3016] text-[14px] font-semibold cursor-pointer">
+            Cancel
+          </button>
+          <button type="submit" class="ios-spring-btn px-5 py-2.5 rounded-full bg-[#1F8A5B] hover:bg-[#187049] text-white text-[14px] font-semibold shadow-xs cursor-pointer">
+            Confirm Withdrawal
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- SELF-CONTAINED APPLICATION SCRIPT                           -->
+  <!-- ========================================================= -->
+  <script>
+    (function () {
+      'use strict';
+
+      const LOCAL_STORAGE_KEY = 'keycee_smartsplit_l_v1';
+      const GDRIVE_FILE_NAME = 'eds-smartsplit-ledger.json';
+      const GDRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+      const START_YEAR = 2026;
+      const ADDITIONAL_YEARS = 27; // 2026 through 2053 inclusive (28 years total)
+
+      let gdriveAccessToken = null;
+      let gdriveFileId = null;
+      let gdriveLastSyncedAt = null;
+      let gdriveSyncState = 'off'; // 'off' | 'connecting' | 'syncing' | 'synced' | 'error'
+      let gdriveAutoSyncTimer = null;
+
+      const DEFAULT_WANTS_ITEMS = [
+        'Family Support & Remittances',
+        'Dining Out & Social Outings',
+        'Personal Care, Clothing & Grooming',
+        'Subscriptions, Hobbies & Buffer',
+      ];
+
+      const DEFAULT_SAVINGS_TIERS = [
+        'Emergency & Short-Term Savings',
+        'Medium-Term Fixed Income',
+        'Long-Term Wealth Growth',
+      ];
+
+      const DEFAULT_NEEDS_ITEMS = [
+        'Rent & Utilities',
+        'Food & Groceries',
+        'Transport & Fuel',
+        'Healthcare & Essentials',
+      ];
+
+      const INCOME_CATEGORIES = [
+        'Primary Salary',
+        'Freelance / Consulting',
+        'Business Revenue',
+        'Dividends & Returns',
+        'Other Income',
+      ];
+
+      const DEFAULT_SPLIT = {
+        needs: 50,
+        wants: 30,
+        savings: 20,
+        wantsShares: {
+          'Family Support & Remittances': 30,
+          'Dining Out & Social Outings': 25,
+          'Personal Care, Clothing & Grooming': 20,
+          'Subscriptions, Hobbies & Buffer': 25,
+        },
+        savingsTiers: {
+          'Emergency & Short-Term Savings': 40,
+          'Medium-Term Fixed Income': 35,
+          'Long-Term Wealth Growth': 25,
+        },
+      };
+
+      const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      const CHART_PALETTE = ['#1B6B7A', '#C67D16', '#1F8A5B', '#9A8A18', '#5A6358', '#2C3016', '#15803D', '#B45309'];
+
+      const now = new Date();
+
+      function clampYearToSpan(yr) {
+        const endYear = START_YEAR + ADDITIONAL_YEARS;
+        if (!Number.isFinite(yr)) return START_YEAR;
+        if (yr < START_YEAR) return START_YEAR;
+        if (yr > endYear) return endYear;
+        return yr;
+      }
+
+      const state = {
+        selectedMonth: now.getMonth(),
+        selectedYear: clampYearToSpan(now.getFullYear()),
+        activeTab: 'dashboard',
+        entries: [],
+        profile: {
+          name: 'KeyCee’s SmartSplit L.',
+          focus: 'Personal Allocation Plan',
+          monthlyIncomeGoal: 0,
+          currency: 'GH₵',
+          gdriveClientId: '',
+        },
+        split: JSON.parse(JSON.stringify(DEFAULT_SPLIT)),
+        bucketItems: {
+          needs: [...DEFAULT_NEEDS_ITEMS],
+          wants: [...DEFAULT_WANTS_ITEMS],
+          savings: [...DEFAULT_SAVINGS_TIERS],
+        },
+        allTimeHidden: {
+          income: false,
+          expense: false,
+          balance: false,
+        },
+        filters: {
+          search: '',
+          type: 'all',
+          category: 'all',
+        },
+        lastExpenseCategory: 'Family Support & Remittances',
+      };
+
+      let categoryChartInstance = null;
+      let trendChartInstance = null;
+      let savingsGrowthChartInstance = null;
+
+      function setText(id, value) {
+        const el = document.getElementById(id);
+        if (el) el.textContent = value;
+      }
+
+      function formatMoney(amount) {
+        const val = Number.isFinite(amount) ? amount : 0;
+        const sign = val < 0 ? '-' : '';
+        const sym = state.profile?.currency || 'GH₵';
+        return `${sign}${sym}${Math.abs(val).toLocaleString('en-GH', {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        })}`;
+      }
+
+      function escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function svgIcon(name, className = 'w-4 h-4') {
+        const safeName = String(name || 'key-primary').replace(/[^a-z0-9-]/gi, '');
+        return `<svg class="${escapeHtml(className)}" aria-hidden="true"><use href="#icon-${safeName}"/></svg>`;
+      }
+
+      function getBucketIconName(bucket) {
+        if (bucket === 'savings') return 'key-vault';
+        if (bucket === 'wants') return 'key-spark';
+        return 'key-shield';
+      }
+
+      function pulseMetricValue(elementId, nextText) {
+        const el = document.getElementById(elementId);
+        if (!el) return;
+        const prevText = el.textContent;
+        el.textContent = nextText;
+        if (prevText && prevText !== nextText) {
+          el.classList.remove('value-updated-pulse');
+          void el.offsetWidth;
+          el.classList.add('value-updated-pulse');
+        }
+      }
+
+      function jingleKeyBadge(el) {
+        if (!el) return;
+        el.classList.remove('is-jingling');
+        void el.offsetWidth;
+        el.classList.add('is-jingling');
+      }
+
+      function triggerSectionEnter(tabName) {
+        const map = {
+          dashboard: 'viewDashboard',
+          savings: 'viewSavings',
+          transactions: 'viewTransactions',
+          profile: 'viewProfile',
+        };
+        const sec = document.getElementById(map[tabName] || 'viewDashboard');
+        if (!sec) return;
+        sec.classList.remove('ios-view-enter');
+        void sec.offsetWidth;
+        sec.classList.add('ios-view-enter');
+      }
+
+      function toIsoDate(year, month, day) {
+        const mm = String(month + 1).padStart(2, '0');
+        const dd = String(day).padStart(2, '0');
+        return `${year}-${mm}-${dd}`;
+      }
+
+      function getDefaultDateForSelectedPeriod() {
+        const clampedYear = clampYearToSpan(state.selectedYear);
+        if (clampedYear === now.getFullYear() && state.selectedMonth === now.getMonth()) {
+          return toIsoDate(clampedYear, now.getMonth(), now.getDate());
+        }
+        return toIsoDate(clampedYear, state.selectedMonth, 1);
+      }
+
+      function getBucketForCategory(category) {
+        if (state.bucketItems.savings.includes(category)) return 'savings';
+        if (state.bucketItems.wants.includes(category)) return 'wants';
+        return 'needs';
+      }
+
+      function isSavingsWithdrawalEntry(entry) {
+        return Boolean(entry && entry.isSavingsWithdrawal === true);
+      }
+
+      function buildSampleTransactions() {
+        const y = clampYearToSpan(now.getFullYear());
+        const m = now.getMonth();
+        const prevM = m === 0 ? 11 : m - 1;
+        const prevY = m === 0 ? clampYearToSpan(y - 1) : y;
+
+        return [
+          {
+            id: 'tx-sample-1',
+            type: 'income',
+            amount: 5400.0,
+            category: 'Primary Salary',
+            date: toIsoDate(y, m, 1),
+            note: 'Monthly net salary deposit',
+          },
+          {
+            id: 'tx-sample-2',
+            type: 'expense',
+            amount: 1450.0,
+            category: 'Rent & Utilities',
+            date: toIsoDate(y, m, 3),
+            note: 'Apartment rent & electricity',
+          },
+          {
+            id: 'tx-sample-3',
+            type: 'expense',
+            amount: 420.0,
+            category: 'Food & Groceries',
+            date: toIsoDate(y, m, 5),
+            note: 'Weekly groceries & produce',
+          },
+          {
+            id: 'tx-sample-4',
+            type: 'expense',
+            amount: 320.0,
+            category: 'Family Support & Remittances',
+            date: toIsoDate(y, m, 6),
+            note: 'Monthly family support transfer',
+          },
+          {
+            id: 'tx-sample-5',
+            type: 'expense',
+            amount: 185.0,
+            category: 'Dining Out & Social Outings',
+            date: toIsoDate(y, m, 8),
+            note: 'Weekend dinner with friends',
+          },
+          {
+            id: 'tx-sample-6',
+            type: 'expense',
+            amount: 432.0,
+            category: 'Emergency & Short-Term Savings',
+            date: toIsoDate(y, m, 9),
+            note: 'Emergency fund transfer',
+          },
+          {
+            id: 'tx-sample-7',
+            type: 'expense',
+            amount: 378.0,
+            category: 'Medium-Term Fixed Income',
+            date: toIsoDate(y, m, 9),
+            note: 'Treasury / fixed income allocation',
+          },
+          {
+            id: 'tx-sample-8',
+            type: 'expense',
+            amount: 270.0,
+            category: 'Long-Term Wealth Growth',
+            date: toIsoDate(y, m, 9),
+            note: 'Index ETF investment',
+          },
+          {
+            id: 'tx-sample-prev-1',
+            type: 'income',
+            amount: 5200.0,
+            category: 'Primary Salary',
+            date: toIsoDate(prevY, prevM, 1),
+            note: 'Prior month salary',
+          },
+          {
+            id: 'tx-sample-prev-2',
+            type: 'expense',
+            amount: 1040.0,
+            category: 'Emergency & Short-Term Savings',
+            date: toIsoDate(prevY, prevM, 5),
+            note: 'Prior month savings allocation',
+          },
+          {
+            id: 'tx-sample-prev-3',
+            type: 'expense',
+            amount: 1850.0,
+            category: 'Rent & Utilities',
+            date: toIsoDate(prevY, prevM, 4),
+            note: 'Prior month rent & bills',
+          },
+        ];
+      }
+
+      // =========================================================
+      // TOP-RIGHT GOOGLE DRIVE SYNC INDICATOR
+      // =========================================================
+      function updateTopLogoSyncDot() {
+        const isDriveOn = Boolean(gdriveAccessToken) && gdriveSyncState !== 'error';
+        const dotColorClass = isDriveOn ? 'bg-[#34C759]' : 'bg-[#FF3B30]';
+
+        const headerDot = document.getElementById('topDriveSyncDot');
+        if (headerDot) {
+          headerDot.className = `absolute -top-1 -right-1 w-3 h-3 rounded-full ${dotColorClass} ring-2 ring-white shadow-2xs transition-colors duration-200`;
+        }
+
+        const splashDot = document.getElementById('splashDriveSyncDot');
+        if (splashDot) {
+          splashDot.className = `absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full ${dotColorClass} ring-2 ring-[#F5F4EE] transition-colors duration-200`;
+        }
+
+        const badgeBtn = document.getElementById('topDriveSyncBadge');
+        if (badgeBtn) {
+          if (gdriveSyncState === 'connecting') {
+            badgeBtn.title = 'Google Drive Sync: Connecting...';
+          } else if (gdriveSyncState === 'syncing') {
+            badgeBtn.title = 'Google Drive Sync: Syncing...';
+          } else if (isDriveOn) {
+            badgeBtn.title = gdriveLastSyncedAt
+              ? `Google Drive Sync: On (Synced ${gdriveLastSyncedAt}) — Tap to sync`
+              : 'Google Drive Sync: On — Tap to sync';
+          } else {
+            badgeBtn.title = 'Google Drive Sync: Off — Tap to connect';
+          }
+        }
+      }
+
+      function saveToStorage() {
+        try {
+          localStorage.setItem(
+            LOCAL_STORAGE_KEY,
+            JSON.stringify({
+              entries: state.entries,
+              profile: state.profile,
+              split: state.split,
+              bucketItems: state.bucketItems,
+              allTimeHidden: state.allTimeHidden,
+              lastExpenseCategory: state.lastExpenseCategory,
+            })
+          );
+        } catch (err) {
+          console.error('Local storage save error:', err);
+        }
+        scheduleGoogleDriveAutoSync();
+      }
+
+      function normalizeSplit(raw) {
+        const base = JSON.parse(JSON.stringify(DEFAULT_SPLIT));
+        if (!raw || typeof raw !== 'object') return base;
+
+        const needs = Number.isFinite(Number(raw.needs)) ? Number(raw.needs) : base.needs;
+        const wants = Number.isFinite(Number(raw.wants)) ? Number(raw.wants) : base.wants;
+        const savings = Number.isFinite(Number(raw.savings)) ? Number(raw.savings) : base.savings;
+
+        const wantsShares = {};
+        const wantItems = state.bucketItems.wants;
+        const equalWant = wantItems.length > 0 ? Math.floor(100 / wantItems.length) : 0;
+        wantItems.forEach((item, idx) => {
+          const v = Number(raw.wantsShares?.[item]);
+          wantsShares[item] = Number.isFinite(v)
+            ? v
+            : idx === wantItems.length - 1
+              ? 100 - equalWant * (wantItems.length - 1)
+              : equalWant;
+        });
+
+        const savingsTiers = {};
+        const savItems = state.bucketItems.savings;
+        const equalSav = savItems.length > 0 ? Math.floor(100 / savItems.length) : 0;
+        savItems.forEach((item, idx) => {
+          const v = Number(raw.savingsTiers?.[item]);
+          savingsTiers[item] = Number.isFinite(v)
+            ? v
+            : idx === savItems.length - 1
+              ? 100 - equalSav * (savItems.length - 1)
+              : equalSav;
+        });
+
+        return {
+          needs,
+          wants,
+          savings,
+          wantsShares,
+          savingsTiers,
+        };
+      }
+
+      function applyLedgerPayload(parsed) {
+        if (!parsed || typeof parsed !== 'object') return;
+
+        let loadedEntries = [];
+        if (typeof parsed.entriesJson === 'string') {
+          try {
+            const arr = JSON.parse(parsed.entriesJson);
+            if (Array.isArray(arr)) loadedEntries = arr;
+          } catch (_) {
+            loadedEntries = [];
+          }
+        } else if (Array.isArray(parsed.entries)) {
+          loadedEntries = parsed.entries;
+        }
+        state.entries = loadedEntries;
+
+        let parsedBucketItems = parsed.bucketItems;
+        if (typeof parsed.bucketItemsJson === 'string') {
+          try {
+            parsedBucketItems = JSON.parse(parsed.bucketItemsJson);
+          } catch (_) {
+            parsedBucketItems = null;
+          }
+        }
+
+        state.bucketItems = {
+          needs: Array.isArray(parsedBucketItems?.needs) && parsedBucketItems.needs.length > 0
+            ? parsedBucketItems.needs
+            : [...DEFAULT_NEEDS_ITEMS],
+          wants: Array.isArray(parsedBucketItems?.wants) && parsedBucketItems.wants.length > 0
+            ? parsedBucketItems.wants
+            : [...DEFAULT_WANTS_ITEMS],
+          savings: Array.isArray(parsedBucketItems?.savings) && parsedBucketItems.savings.length > 0
+            ? parsedBucketItems.savings
+            : [...DEFAULT_SAVINGS_TIERS],
+        };
+
+        let parsedSplit = parsed.split;
+        if (typeof parsed.splitJson === 'string') {
+          try {
+            parsedSplit = JSON.parse(parsed.splitJson);
+          } catch (_) {
+            parsedSplit = null;
+          }
+        }
+        state.split = normalizeSplit(parsedSplit);
+
+        state.profile = {
+          name: typeof parsed.profile?.name === 'string' && parsed.profile.name.trim()
+            ? parsed.profile.name.trim()
+            : 'KeyCee’s SmartSplit L.',
+          focus: typeof parsed.profile?.focus === 'string'
+            ? parsed.profile.focus.trim()
+            : 'Personal Allocation Plan',
+          monthlyIncomeGoal: Number.isFinite(Number(parsed.profile?.monthlyIncomeGoal))
+            ? Math.max(0, Number(parsed.profile.monthlyIncomeGoal))
+            : 0,
+          currency: typeof parsed.profile?.currency === 'string' && parsed.profile.currency.trim()
+            ? parsed.profile.currency.trim()
+            : 'GH₵',
+          gdriveClientId: typeof parsed.profile?.gdriveClientId === 'string'
+            ? parsed.profile.gdriveClientId.trim()
+            : '',
+        };
+
+        state.allTimeHidden = {
+          income: Boolean(parsed.allTimeHidden?.income),
+          expense: Boolean(parsed.allTimeHidden?.expense),
+          balance: Boolean(parsed.allTimeHidden?.balance),
+        };
+        if (typeof parsed.lastExpenseCategory === 'string' && parsed.lastExpenseCategory.trim()) {
+          state.lastExpenseCategory = parsed.lastExpenseCategory;
+        }
+      }
+
+      function initLocalStorage() {
+        try {
+          const cached = localStorage.getItem(LOCAL_STORAGE_KEY);
+          if (cached) {
+            applyLedgerPayload(JSON.parse(cached));
+          } else {
+            state.entries = buildSampleTransactions();
+            state.split = normalizeSplit(DEFAULT_SPLIT);
+          }
+        } catch (err) {
+          console.error('Failed loading local storage:', err);
+          state.entries = buildSampleTransactions();
+          state.split = normalizeSplit(DEFAULT_SPLIT);
+        }
+        render();
+      }
+
+      // =========================================================
+      // GOOGLE DRIVE SYNC & BACKUP HELPERS
+      // =========================================================
+      function buildExportPayload() {
+        return {
+          app: 'KeyCee’s SmartSplit L.',
+          version: 1,
+          exportedAt: new Date().toISOString(),
+          entries: state.entries,
+          profile: state.profile,
+          split: state.split,
+          bucketItems: state.bucketItems,
+          allTimeHidden: state.allTimeHidden,
+          lastExpenseCategory: state.lastExpenseCategory,
+        };
+      }
+
+      function updateGoogleDriveUi(statusOverride = null) {
+        if (statusOverride) {
+          gdriveSyncState = statusOverride;
+        } else if (!gdriveAccessToken) {
+          gdriveSyncState = 'off';
+        } else if (gdriveSyncState !== 'error' && gdriveSyncState !== 'syncing') {
+          gdriveSyncState = 'synced';
+        }
+
+        updateTopLogoSyncDot();
+
+        const dot = document.getElementById('gdriveStatusDot');
+        const text = document.getElementById('gdriveStatusText');
+        const pushBtn = document.getElementById('gdrivePushBtn');
+        const pullBtn = document.getElementById('gdrivePullBtn');
+        const lastSyncEl = document.getElementById('gdriveLastSyncText');
+        const clientIdInput = document.getElementById('gdriveClientIdInput');
+
+        if (clientIdInput && document.activeElement !== clientIdInput) {
+          clientIdInput.value = state.profile?.gdriveClientId || '';
+        }
+
+        const connected = Boolean(gdriveAccessToken);
+        if (pushBtn) pushBtn.disabled = !connected || gdriveSyncState === 'syncing';
+        if (pullBtn) pullBtn.disabled = !connected || gdriveSyncState === 'syncing';
+
+        if (dot && text) {
+          if (gdriveSyncState === 'syncing' || gdriveSyncState === 'connecting') {
+            dot.className = 'w-1.5 h-1.5 rounded-full bg-[#C67D16] animate-pulse';
+            text.textContent = gdriveSyncState === 'connecting' ? 'Connecting...' : 'Syncing...';
+          } else if (connected && gdriveSyncState === 'synced') {
+            dot.className = 'w-1.5 h-1.5 rounded-full bg-[#34C759]';
+            text.textContent = gdriveLastSyncedAt ? `On · ${gdriveLastSyncedAt}` : 'On';
+          } else {
+            dot.className = 'w-1.5 h-1.5 rounded-full bg-[#FF3B30]';
+            text.textContent = 'Off';
+          }
+        }
+
+        if (lastSyncEl && gdriveLastSyncedAt) {
+          lastSyncEl.textContent = `Last synced to Google Drive at ${gdriveLastSyncedAt}`;
+        }
+      }
+
+      async function findOrCreateGoogleDriveFile() {
+        if (gdriveFileId) return gdriveFileId;
+        const query = encodeURIComponent(`name='${GDRIVE_FILE_NAME}' and trashed=false`);
+        const searchRes = await fetch(
+          `https://www.googleapis.com/drive/v3/files?q=${query}&spaces=drive&fields=files(id,name,modifiedTime)`,
+          {
+            headers: { Authorization: `Bearer ${gdriveAccessToken}` },
+          }
+        );
+        if (!searchRes.ok) {
+          if (searchRes.status === 401) {
+            gdriveAccessToken = null;
+            gdriveFileId = null;
+          }
+          throw new Error(`Drive search failed (${searchRes.status})`);
+        }
+        const searchData = await searchRes.json();
+        if (Array.isArray(searchData.files) && searchData.files.length > 0) {
+          gdriveFileId = searchData.files[0].id;
+          return gdriveFileId;
+        }
+
+        const createRes = await fetch('https://www.googleapis.com/drive/v3/files', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${gdriveAccessToken}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            name: GDRIVE_FILE_NAME,
+            mimeType: 'application/json',
+          }),
+        });
+        if (!createRes.ok) {
+          if (createRes.status === 401) {
+            gdriveAccessToken = null;
+            gdriveFileId = null;
+          }
+          throw new Error(`Drive file creation failed (${createRes.status})`);
+        }
+        const created = await createRes.json();
+        gdriveFileId = created.id;
+        return gdriveFileId;
+      }
+
+      async function pushLedgerToGoogleDrive(silent = false) {
+        if (!gdriveAccessToken) {
+          updateGoogleDriveUi('off');
+          return;
+        }
+        updateGoogleDriveUi('syncing');
+        try {
+          const fileId = await findOrCreateGoogleDriveFile();
+          const uploadRes = await fetch(
+            `https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(fileId)}?uploadType=media`,
+            {
+              method: 'PATCH',
+              headers: {
+                Authorization: `Bearer ${gdriveAccessToken}`,
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify(buildExportPayload(), null, 2),
+            }
+          );
+          if (!uploadRes.ok) {
+            if (uploadRes.status === 401) {
+              gdriveAccessToken = null;
+              gdriveFileId = null;
+            }
+            throw new Error(`Drive upload failed (${uploadRes.status})`);
+          }
+          gdriveLastSyncedAt = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+          updateGoogleDriveUi('synced');
+          if (!silent) {
+            showBanner('Ledger synced to Google Drive.', 'success');
+          }
+        } catch (err) {
+          console.error('Google Drive push error:', err);
+          updateGoogleDriveUi('error');
+          if (!silent) {
+            showBanner(`Google Drive sync failed: ${err.message}`, 'error');
+          }
+        }
+      }
+
+      async function pullLedgerFromGoogleDrive(silent = false) {
+        if (!gdriveAccessToken) {
+          updateGoogleDriveUi('off');
+          return;
+        }
+        updateGoogleDriveUi('syncing');
+        try {
+          const fileId = await findOrCreateGoogleDriveFile();
+          const dlRes = await fetch(
+            `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media`,
+            {
+              headers: { Authorization: `Bearer ${gdriveAccessToken}` },
+            }
+          );
+          if (!dlRes.ok) {
+            if (dlRes.status === 401) {
+              gdriveAccessToken = null;
+              gdriveFileId = null;
+            }
+            throw new Error(`Drive download failed (${dlRes.status})`);
+          }
+          const rawText = await dlRes.text();
+          if (rawText && rawText.trim()) {
+            const parsed = JSON.parse(rawText);
+            if (parsed && Array.isArray(parsed.entries)) {
+              const savedClientId = state.profile?.gdriveClientId || '';
+              applyLedgerPayload(parsed);
+              if (!state.profile.gdriveClientId && savedClientId) {
+                state.profile.gdriveClientId = savedClientId;
+              }
+              saveToStorage();
+              render();
+              gdriveLastSyncedAt = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+              updateGoogleDriveUi('synced');
+              if (!silent) {
+                showBanner('Ledger restored from Google Drive.', 'success');
+              }
+            } else {
+              await pushLedgerToGoogleDrive(true);
+              if (!silent) {
+                showBanner('Created initial ledger backup on Google Drive.', 'info');
+              }
+            }
+          } else {
+            await pushLedgerToGoogleDrive(true);
+            if (!silent) {
+              showBanner('Initialized new Google Drive backup file.', 'success');
+            }
+          }
+        } catch (err) {
+          console.error('Google Drive pull error:', err);
+          updateGoogleDriveUi('error');
+          if (!silent) {
+            showBanner(`Could not read from Google Drive: ${err.message}`, 'error');
+          }
+        }
+      }
+
+      function scheduleGoogleDriveAutoSync() {
+        if (!gdriveAccessToken) return;
+        clearTimeout(gdriveAutoSyncTimer);
+        updateGoogleDriveUi('syncing');
+        gdriveAutoSyncTimer = setTimeout(() => {
+          pushLedgerToGoogleDrive(true);
+        }, 900);
+      }
+
+      function connectGoogleDrive() {
+        const clientIdInput = document.getElementById('gdriveClientIdInput');
+        const clientId = (clientIdInput?.value || state.profile?.gdriveClientId || '').trim();
+        if (!clientId) {
+          updateGoogleDriveUi('off');
+          showBanner('Enter your Google OAuth Client ID first, or use Save Backup JSON below.', 'error');
+          clientIdInput?.focus();
+          return;
+        }
+
+        state.profile.gdriveClientId = clientId;
+        saveToStorage();
+
+        if (!window.google?.accounts?.oauth2) {
+          updateGoogleDriveUi('error');
+          showBanner('Google Sign-In library is still loading. Please try again in a moment.', 'error');
+          return;
+        }
+
+        try {
+          updateGoogleDriveUi('connecting');
+          const tokenClient = window.google.accounts.oauth2.initTokenClient({
+            client_id: clientId,
+            scope: GDRIVE_SCOPE,
+            callback: async (tokenResponse) => {
+              if (tokenResponse?.error || !tokenResponse?.access_token) {
+                gdriveAccessToken = null;
+                gdriveFileId = null;
+                updateGoogleDriveUi('error');
+                showBanner('Google Drive authorization was cancelled or failed.', 'error');
+                return;
+              }
+              gdriveAccessToken = tokenResponse.access_token;
+              gdriveFileId = null;
+              updateGoogleDriveUi('synced');
+              await pullLedgerFromGoogleDrive(false);
+            },
+          });
+
+          tokenClient.requestAccessToken({ prompt: 'consent' });
+        } catch (err) {
+          console.error('Google OAuth token request error:', err);
+          gdriveAccessToken = null;
+          gdriveFileId = null;
+          updateGoogleDriveUi('error');
+          showBanner('Unable to start Google Drive sign-in.', 'error');
+        }
+      }
+
+      // =========================================================
+      // YEAR RANGE (2026–2053) & DATE INPUT BOUNDS
+      // =========================================================
+      function populateYearSelect() {
+        const monthSelect = document.getElementById('monthSelect');
+        const yearSelect = document.getElementById('yearSelect');
+        if (!monthSelect || !yearSelect) return;
+
+        yearSelect.innerHTML = '';
+        const endYear = START_YEAR + ADDITIONAL_YEARS;
+        for (let y = START_YEAR; y <= endYear; y++) {
+          const opt = document.createElement('option');
+          opt.value = String(y);
+          opt.textContent = String(y);
+          yearSelect.appendChild(opt);
+        }
+
+        state.selectedYear = clampYearToSpan(state.selectedYear);
+        monthSelect.value = String(state.selectedMonth);
+        yearSelect.value = String(state.selectedYear);
+      }
+
+      function applyDateInputBounds() {
+        const dateInput = document.getElementById('entryDateInput');
+        if (!dateInput) return;
+        const endYear = START_YEAR + ADDITIONAL_YEARS;
+        dateInput.min = `${START_YEAR}-01-01`;
+        dateInput.max = `${endYear}-12-31`;
+      }
+
+      function getAllExpenseCategories() {
+        return [
+          ...state.bucketItems.needs,
+          ...state.bucketItems.wants,
+          ...state.bucketItems.savings,
+        ];
+      }
+
+      function getEntriesForPeriod(year, month) {
+        return state.entries.filter((entry) => {
+          if (!entry.date) return false;
+          const [ey, em] = entry.date.split('-').map(Number);
+          return ey === year && em - 1 === month;
+        });
+      }
+
+      function getSavingsMetricsForPeriod(year, month, excludeEntryId = null) {
+        const periodEntries = getEntriesForPeriod(year, month).filter((e) => e.id !== excludeEntryId);
+        const monthlyIncome = periodEntries
+          .filter((e) => e.type === 'income' && !isSavingsWithdrawalEntry(e))
+          .reduce((sum, e) => sum + Number(e.amount || 0), 0);
+
+        const maxSavingsAllowed = (monthlyIncome * Number(state.split.savings || 0)) / 100;
+
+        const allocatedToSavings = periodEntries
+          .filter((e) => e.type === 'expense' && getBucketForCategory(e.category) === 'savings')
+          .reduce((sum, e) => sum + Number(e.amount || 0), 0);
+
+        const remainingSavingsCap = Math.max(0, maxSavingsAllowed - allocatedToSavings);
+
+        return {
+          monthlyIncome,
+          maxSavingsAllowed,
+          allocatedToSavings,
+          remainingSavingsCap,
+        };
+      }
+
+      function getAllTimeSavingsStats() {
+        const tierBalances = {};
+        state.bucketItems.savings.forEach((tier) => {
+          tierBalances[tier] = { added: 0, withdrawn: 0, net: 0 };
+        });
+
+        let totalAdded = 0;
+        let totalWithdrawn = 0;
+
+        state.entries.forEach((entry) => {
+          const amt = Number(entry.amount || 0);
+          if (entry.type === 'expense' && getBucketForCategory(entry.category) === 'savings') {
+            totalAdded += amt;
+            if (!tierBalances[entry.category]) {
+              tierBalances[entry.category] = { added: 0, withdrawn: 0, net: 0 };
+            }
+            tierBalances[entry.category].added += amt;
+          } else if (isSavingsWithdrawalEntry(entry)) {
+            totalWithdrawn += amt;
+            const tierName = entry.savingsTier || state.bucketItems.savings[0] || 'Emergency & Short-Term Savings';
+            if (!tierBalances[tierName]) {
+              tierBalances[tierName] = { added: 0, withdrawn: 0, net: 0 };
+            }
+            tierBalances[tierName].withdrawn += amt;
+          }
+        });
+
+        Object.keys(tierBalances).forEach((tier) => {
+          tierBalances[tier].net = Math.max(0, tierBalances[tier].added - tierBalances[tier].withdrawn);
+        });
+
+        return {
+          totalAdded,
+          totalWithdrawn,
+          netSavings: Math.max(0, totalAdded - totalWithdrawn),
+          tierBalances,
+        };
+      }
+
+      function showBanner(message, tone = 'info') {
+        const banner = document.getElementById('feedbackBanner');
+        const text = document.getElementById('feedbackBannerText');
+        const iconWrap = document.getElementById('feedbackBannerIcon');
+        if (!banner || !text) return;
+
+        banner.className = 'ios-banner-enter rounded-2xl px-4 py-3 text-[13px] font-medium border flex items-center justify-between gap-3 shadow-xs';
+        if (tone === 'error') {
+          banner.classList.add('bg-[#C93B3B]/10', 'border-[#C93B3B]/25', 'text-[#9E2424]');
+          if (iconWrap) iconWrap.innerHTML = svgIcon('key-shield', 'w-3.5 h-3.5 text-[#C93B3B]');
+        } else if (tone === 'success') {
+          banner.classList.add('bg-[#1F8A5B]/12', 'border-[#1F8A5B]/25', 'text-[#166341]');
+          if (iconWrap) iconWrap.innerHTML = svgIcon('check', 'w-3.5 h-3.5 text-[#1F8A5B]');
+        } else {
+          banner.classList.add('bg-[#F4F3E4]', 'border-[rgba(120,113,53,0.28)]', 'text-[#2C3016]');
+          if (iconWrap) iconWrap.innerHTML = svgIcon('key-primary', 'w-3.5 h-3.5 text-[#8A7B10]');
+        }
+        text.textContent = message;
+        banner.classList.remove('hidden');
+      }
+
+      function populateQuickAndFilterDropdowns() {
+        const quickSelect = document.getElementById('quickCategorySelect');
+        const filterCatSelect = document.getElementById('categoryFilterSelect');
+        const prefixEl = document.getElementById('quickCurrencyPrefix');
+        if (prefixEl) {
+          prefixEl.textContent = state.profile?.currency || 'GH₵';
+        }
+
+        const allExpenseCats = getAllExpenseCategories();
+
+        if (quickSelect) {
+          quickSelect.innerHTML = '';
+          const groups = [
+            { label: '1. Needs', items: state.bucketItems.needs },
+            { label: '2. Wants', items: state.bucketItems.wants },
+            { label: '3. Savings & Invest', items: state.bucketItems.savings },
+          ];
+          groups.forEach((grp) => {
+            const optgroup = document.createElement('optgroup');
+            optgroup.label = grp.label;
+            grp.items.forEach((cat) => {
+              const opt = document.createElement('option');
+              opt.value = cat;
+              opt.textContent = cat;
+              optgroup.appendChild(opt);
+            });
+            quickSelect.appendChild(optgroup);
+          });
+
+          if (allExpenseCats.includes(state.lastExpenseCategory)) {
+            quickSelect.value = state.lastExpenseCategory;
+          }
+        }
+
+        if (filterCatSelect) {
+          const prevVal = state.filters.category;
+          filterCatSelect.innerHTML = '<option value="all">All Categories</option>';
+          const allCats = [...new Set([...INCOME_CATEGORIES, ...allExpenseCats])];
+          allCats.forEach((cat) => {
+            const opt = document.createElement('option');
+            opt.value = cat;
+            opt.textContent = cat;
+            filterCatSelect.appendChild(opt);
+          });
+          filterCatSelect.value = allCats.includes(prevVal) ? prevVal : 'all';
+        }
+      }
+
+      function renderSummaryCards(monthEntries) {
+        const monthIncome = monthEntries
+          .filter((e) => e.type === 'income' && !isSavingsWithdrawalEntry(e))
+          .reduce((sum, e) => sum + Number(e.amount || 0), 0);
+
+        const monthExpense = monthEntries
+          .filter((e) => e.type === 'expense')
+          .reduce((sum, e) => sum + Number(e.amount || 0), 0);
+
+        const monthRemaining = monthIncome - monthExpense;
+
+        const allTimeIncome = state.entries
+          .filter((e) => e.type === 'income' && !isSavingsWithdrawalEntry(e))
+          .reduce((sum, e) => sum + Number(e.amount || 0), 0);
+
+        const allTimeExpense = state.entries
+          .filter((e) => e.type === 'expense')
+          .reduce((sum, e) => sum + Number(e.amount || 0), 0);
+
+        const allTimeRemaining = allTimeIncome - allTimeExpense;
+
+        pulseMetricValue('monthlyIncomeValue', formatMoney(monthIncome));
+        pulseMetricValue('monthlyExpenseValue', formatMoney(monthExpense));
+        pulseMetricValue('monthlyRemainingValue', formatMoney(monthRemaining));
+
+        setText('allTimeIncomeValue', state.allTimeHidden.income ? '••••••' : formatMoney(allTimeIncome));
+        setText('allTimeExpenseValue', state.allTimeHidden.expense ? '••••••' : formatMoney(allTimeExpense));
+        setText('allTimeRemainingValue', state.allTimeHidden.balance ? '••••••' : formatMoney(allTimeRemaining));
+
+        document.querySelectorAll('.alltime-toggle-btn').forEach((btn) => {
+          const key = btn.getAttribute('data-alltime-toggle');
+          btn.textContent = state.allTimeHidden[key] ? 'Show' : 'Hide';
+        });
+
+        const savMetrics = getSavingsMetricsForPeriod(state.selectedYear, state.selectedMonth);
+        setText(
+          'quickCapHint',
+          `Savings cap left: ${formatMoney(savMetrics.remainingSavingsCap)} (${state.split.savings}%)`
+        );
+      }
+
+      function renderAllocationSection(monthEntries) {
+        const monthIncome = monthEntries
+          .filter((e) => e.type === 'income' && !isSavingsWithdrawalEntry(e))
+          .reduce((sum, e) => sum + Number(e.amount || 0), 0);
+
+        setText('allocationIncomeBasis', formatMoney(monthIncome));
+
+        const needsPct = Number(state.split.needs || 0);
+        const wantsPct = Number(state.split.wants || 0);
+        const savingsPct = Number(state.split.savings || 0);
+
+        setText('needsPctBadge', `${needsPct}%`);
+        setText('wantsPctBadge', `${wantsPct}%`);
+        setText('savingsPctBadge', `${savingsPct}%`);
+
+        const needsTarget = (monthIncome * needsPct) / 100;
+        const wantsTarget = (monthIncome * wantsPct) / 100;
+        const savingsTarget = (monthIncome * savingsPct) / 100;
+
+        const spentByCat = {};
+        monthEntries
+          .filter((e) => e.type === 'expense')
+          .forEach((e) => {
+            spentByCat[e.category] = (spentByCat[e.category] || 0) + Number(e.amount || 0);
+          });
+
+        const needsSpent = state.bucketItems.needs.reduce((s, c) => s + (spentByCat[c] || 0), 0);
+        const wantsSpent = state.bucketItems.wants.reduce((s, c) => s + (spentByCat[c] || 0), 0);
+        const savingsSpent = state.bucketItems.savings.reduce((s, c) => s + (spentByCat[c] || 0), 0);
+
+        // 1. Needs
+        pulseMetricValue('needsTargetAmt', formatMoney(needsTarget));
+        setText('needsSpentAmt', formatMoney(needsSpent));
+        const needsFill = needsTarget > 0 ? Math.min(100, (needsSpent / needsTarget) * 100) : 0;
+        const needsBar = document.getElementById('needsProgressBar');
+        if (needsBar) needsBar.style.width = `${needsFill}%`;
+        const needsRem = needsTarget - needsSpent;
+        setText(
+          'needsRemainingText',
+          needsRem >= 0 ? `${formatMoney(needsRem)} remaining` : `${formatMoney(Math.abs(needsRem))} over target`
+        );
+
+        const needsListEl = document.getElementById('needsItemsBreakdown');
+        if (needsListEl) {
+          needsListEl.innerHTML = state.bucketItems.needs
+            .map((item) => {
+              const val = spentByCat[item] || 0;
+              return `<div class="flex items-center justify-between gap-2 text-[11px] text-[#2C3016]">
+                <span class="truncate">${escapeHtml(item)}</span>
+                <span class="font-semibold tabular-nums shrink-0">${formatMoney(val)}</span>
+              </div>`;
+            })
+            .join('');
+        }
+
+        // 2. Wants
+        pulseMetricValue('wantsTargetAmt', formatMoney(wantsTarget));
+        setText('wantsSpentAmt', formatMoney(wantsSpent));
+        const wantsFill = wantsTarget > 0 ? Math.min(100, (wantsSpent / wantsTarget) * 100) : 0;
+        const wantsBar = document.getElementById('wantsProgressBar');
+        if (wantsBar) wantsBar.style.width = `${wantsFill}%`;
+        const wantsRem = wantsTarget - wantsSpent;
+        setText(
+          'wantsRemainingText',
+          wantsRem >= 0 ? `${formatMoney(wantsRem)} remaining` : `${formatMoney(Math.abs(wantsRem))} over target`
+        );
+
+        const wantsSharesEl = document.getElementById('wantsSharesBreakdown');
+        if (wantsSharesEl) {
+          wantsSharesEl.innerHTML = state.bucketItems.wants
+            .map((item) => {
+              const sharePct = Number(state.split.wantsShares?.[item] || 0);
+              const itemTarget = (wantsTarget * sharePct) / 100;
+              const itemSpent = spentByCat[item] || 0;
+              return `<div class="flex items-center justify-between gap-2 text-[11px] text-[#2C3016]">
+                <span class="truncate">${escapeHtml(item)} <span class="text-[#9A5D0B] font-semibold">(${sharePct}%)</span></span>
+                <span class="font-semibold tabular-nums shrink-0">${formatMoney(itemSpent)} / ${formatMoney(itemTarget)}</span>
+              </div>`;
+            })
+            .join('');
+        }
+
+        // 3. Savings
+        pulseMetricValue('savingsTargetAmt', formatMoney(savingsTarget));
+        setText('savingsSpentAmt', formatMoney(savingsSpent));
+        const savingsFill = savingsTarget > 0 ? Math.min(100, (savingsSpent / savingsTarget) * 100) : 0;
+        const savingsBar = document.getElementById('savingsProgressBar');
+        if (savingsBar) savingsBar.style.width = `${savingsFill}%`;
+        const savRem = Math.max(0, savingsTarget - savingsSpent);
+        setText('savingsRemainingText', `${formatMoney(savRem)} remaining cap`);
+
+        const savingsTiersEl = document.getElementById('savingsTiersBreakdown');
+        if (savingsTiersEl) {
+          savingsTiersEl.innerHTML = state.bucketItems.savings
+            .map((tier) => {
+              const tierPct = Number(state.split.savingsTiers?.[tier] || 0);
+              const tierTarget = (savingsTarget * tierPct) / 100;
+              const tierSpent = spentByCat[tier] || 0;
+              return `<div class="flex items-center justify-between gap-2 text-[11px] text-[#2C3016]">
+                <span class="truncate">${escapeHtml(tier)} <span class="text-[#1F8A5B] font-semibold">(${tierPct}%)</span></span>
+                <span class="font-semibold tabular-nums shrink-0">${formatMoney(tierSpent)} / ${formatMoney(tierTarget)}</span>
+              </div>`;
+            })
+            .join('');
+        }
+      }
+
+      function renderTransactionsTab(monthEntries) {
+        const listEl = document.getElementById('transactionList');
+        const emptyEl = document.getElementById('emptyState');
+        const clearBtn = document.getElementById('clearFiltersBtn');
+        if (!listEl || !emptyEl) return;
+
+        setText('txCountBadge', String(monthEntries.length));
+        setText(
+          'txPeriodSubtitle',
+          `${MONTH_NAMES[state.selectedMonth]} ${state.selectedYear} · ${monthEntries.length} total entries`
+        );
+
+        const hasActiveFilter =
+          state.filters.search.trim() !== '' ||
+          state.filters.type !== 'all' ||
+          state.filters.category !== 'all';
+
+        if (clearBtn) {
+          clearBtn.classList.toggle('hidden', !hasActiveFilter);
+        }
+
+        const filtered = monthEntries
+          .filter((entry) => {
+            if (state.filters.type !== 'all' && entry.type !== state.filters.type) return false;
+            if (state.filters.category !== 'all' && entry.category !== state.filters.category) return false;
+            if (state.filters.search.trim()) {
+              const q = state.filters.search.trim().toLowerCase();
+              const hay = `${entry.category} ${entry.note || ''} ${entry.date}`.toLowerCase();
+              if (!hay.includes(q)) return false;
+            }
+            return true;
+          })
+          .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
+        if (filtered.length === 0) {
+          listEl.innerHTML = '';
+          emptyEl.classList.remove('hidden');
+          return;
+        }
+
+        emptyEl.classList.add('hidden');
+        listEl.innerHTML = filtered
+          .map((entry) => {
+            const isIncome = entry.type === 'income';
+            const sign = isIncome ? '+' : '-';
+            const amountClass = isIncome ? 'text-[#1F8A5B]' : 'text-[#171C16]';
+            const badgeBg = isIncome
+              ? 'bg-[#1F8A5B]/12 text-[#1F8A5B]'
+              : 'bg-[#F4F3E4] text-[#2C3016]';
+            const bucket = getBucketForCategory(entry.category);
+            const rowIcon = isIncome ? 'key-primary' : getBucketIconName(bucket);
+
+            return `
+              <div class="py-3 flex items-center justify-between gap-3 transition-colors duration-150 hover:bg-[#F5F4EE]/55 px-1.5 rounded-xl">
+                <div class="min-w-0 flex-1 flex items-start gap-2.5">
+                  <span class="key-symbol-badge w-7 h-7 rounded-xl mt-0.5 shrink-0 ${
+                    isIncome
+                      ? 'bg-[#1F8A5B]/12 text-[#1F8A5B]'
+                      : bucket === 'savings'
+                        ? 'bg-[#1F8A5B]/10 text-[#1F8A5B]'
+                        : bucket === 'wants'
+                          ? 'bg-[#C67D16]/12 text-[#9A5D0B]'
+                          : 'bg-[#1B6B7A]/12 text-[#1B6B7A]'
+                  }">${svgIcon(rowIcon, 'w-3.5 h-3.5')}</span>
+                  <div class="min-w-0 flex-1 space-y-0.5">
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <span class="text-[14px] font-semibold text-[#171C16] truncate">${escapeHtml(entry.category)}</span>
+                      <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${badgeBg}">${isIncome ? 'Income' : 'Expense'}</span>
+                    </div>
+                    <p class="text-[12px] text-[#5A6358] truncate">
+                      <span>${escapeHtml(entry.date)}</span>
+                      ${entry.note ? ` · <span>${escapeHtml(entry.note)}</span>` : ''}
+                    </p>
+                  </div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <span class="text-[14px] font-bold tabular-nums mr-1 ${amountClass}">${sign}${formatMoney(Number(entry.amount || 0))}</span>
+                  <button type="button" data-edit-tx="${escapeHtml(entry.id)}" aria-label="Edit transaction" class="ios-spring-btn inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#F4F3E4] active:bg-[#EAE7C8] text-[11px] font-semibold text-[#8A7B10] cursor-pointer">${svgIcon('edit', 'w-3 h-3')}<span>Edit</span></button>
+                  <button type="button" data-delete-tx="${escapeHtml(entry.id)}" aria-label="Delete transaction" class="ios-spring-btn inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#C93B3B]/10 active:bg-[#C93B3B]/20 text-[11px] font-semibold text-[#C93B3B] cursor-pointer">${svgIcon('trash', 'w-3 h-3')}<span>Del</span></button>
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+      }
+
+      function renderSavingsTab() {
+        const stats = getAllTimeSavingsStats();
+        pulseMetricValue('allTimeNetSavingsValue', formatMoney(stats.netSavings));
+        pulseMetricValue('allTimeSavingsAddedValue', formatMoney(stats.totalAdded));
+        pulseMetricValue('allTimeSavingsWithdrawnValue', formatMoney(stats.totalWithdrawn));
+
+        const gridEl = document.getElementById('savingsTierBalancesGrid');
+        if (gridEl) {
+          const tiers = state.bucketItems.savings;
+          const primaryTier = tiers[0];
+          const secondaryTiers = tiers.slice(1);
+
+          const renderTierCard = (tier, isPrimary) => {
+            const info = stats.tierBalances[tier] || { added: 0, withdrawn: 0, net: 0 };
+            return `
+              <div class="key-trigger rounded-2xl ${isPrimary ? 'bg-[#1F8A5B]/[0.06] border border-[#1F8A5B]/20 p-3.5' : 'bg-[#F5F4EE] border border-[rgba(120,113,53,0.14)] p-3'} flex flex-col justify-between gap-1.5 min-w-0 transition">
+                <div class="flex items-center justify-between gap-1.5">
+                  <span class="inline-flex items-center gap-1.5 min-w-0">
+                    <span class="key-symbol-badge w-5 h-5 rounded-lg bg-[#1F8A5B]/15 text-[#1F8A5B] shrink-0">${svgIcon('key-vault', 'w-3 h-3')}</span>
+                    <p class="${isPrimary ? 'text-[11px] font-bold text-[#1F8A5B]' : 'text-[10px] font-semibold text-[#2C3016]'} truncate">${escapeHtml(tier)}</p>
+                  </span>
+                  <span class="w-2 h-2 rounded-full bg-[#1F8A5B] shrink-0"></span>
+                </div>
+                <p class="${isPrimary ? 'text-[20px] sm:text-xl' : 'text-[16px] sm:text-lg'} font-bold tracking-tight text-[#1F8A5B] tabular-nums truncate leading-snug">${formatMoney(info.net)}</p>
+                <div class="flex items-center justify-between gap-1 text-[10px] text-[#5A6358] pt-1 border-t border-[rgba(120,113,53,0.12)] tabular-nums">
+                  <span class="truncate">Added: ${formatMoney(info.added)}</span>
+                  <span class="truncate">Taken: ${formatMoney(info.withdrawn)}</span>
+                </div>
+              </div>
+            `;
+          };
+
+          const primaryHtml = primaryTier ? renderTierCard(primaryTier, true) : '';
+          const secondaryHtml =
+            secondaryTiers.length > 0
+              ? `<div class="grid grid-cols-2 gap-2.5">${secondaryTiers.map((t) => renderTierCard(t, false)).join('')}</div>`
+              : '';
+
+          gridEl.innerHTML = primaryHtml + secondaryHtml;
+        }
+
+        const insightsEl = document.getElementById('savingsInsightsList');
+        if (insightsEl) {
+          const retentionRate = stats.totalAdded > 0 ? Math.round((stats.netSavings / stats.totalAdded) * 100) : 100;
+          insightsEl.innerHTML = `
+            <div class="p-3 rounded-xl bg-[#1F8A5B]/[0.07] border border-[#1F8A5B]/20">
+              <p class="font-bold text-[#166341] inline-flex items-center gap-1.5">${svgIcon('key-vault', 'w-3.5 h-3.5 text-[#1F8A5B]')}<span>Retention Rate: ${retentionRate}%</span></p>
+              <p class="text-[12px] text-[#2C3016]/80 mt-0.5">Percentage of all-time savings still invested and untouched.</p>
+            </div>
+            <div class="p-3 rounded-xl bg-[#F5F4EE] border border-[rgba(120,113,53,0.14)]">
+              <p class="font-bold text-[#2C3016] inline-flex items-center gap-1.5">${svgIcon('key-primary', 'w-3.5 h-3.5 text-[#8A7B10]')}<span>Target Savings Rule: ${state.split.savings}%</span></p>
+              <p class="text-[12px] text-[#5A6358] mt-0.5">Monthly savings deposits are capped at ${state.split.savings}% of that month's income.</p>
+            </div>
+          `;
+        }
+
+        renderSavingsGrowthChart();
+      }
+
+      function renderSavingsGrowthChart() {
+        const canvas = document.getElementById('savingsGrowthChart');
+        if (!canvas || typeof Chart === 'undefined') return;
+
+        try {
+          const labels = [];
+          const cumulativeData = [];
+          let runningNet = 0;
+
+          const sorted = [...state.entries].sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+          const byMonth = new Map();
+
+          sorted.forEach((entry) => {
+            if (!entry.date) return;
+            const ym = entry.date.slice(0, 7);
+            const amt = Number(entry.amount || 0);
+            if (entry.type === 'expense' && getBucketForCategory(entry.category) === 'savings') {
+              byMonth.set(ym, (byMonth.get(ym) || 0) + amt);
+            } else if (isSavingsWithdrawalEntry(entry)) {
+              byMonth.set(ym, (byMonth.get(ym) || 0) - amt);
+            }
+          });
+
+          const sortedKeys = Array.from(byMonth.keys()).sort();
+          if (sortedKeys.length === 0) {
+            labels.push(`${MONTH_NAMES[state.selectedMonth]} ${state.selectedYear}`);
+            cumulativeData.push(0);
+          } else {
+            sortedKeys.forEach((ym) => {
+              const [y, m] = ym.split('-').map(Number);
+              labels.push(`${MONTH_NAMES[m - 1]} ${y}`);
+              runningNet = Math.max(0, runningNet + byMonth.get(ym));
+              cumulativeData.push(runningNet);
+            });
+          }
+
+          if (savingsGrowthChartInstance) {
+            savingsGrowthChartInstance.destroy();
+            savingsGrowthChartInstance = null;
+          }
+
+          savingsGrowthChartInstance = new Chart(canvas, {
+            type: 'line',
+            data: {
+              labels,
+              datasets: [
+                {
+                  label: 'Net Cumulative Savings',
+                  data: cumulativeData,
+                  borderColor: '#1F8A5B',
+                  backgroundColor: 'rgba(31, 138, 91, 0.14)',
+                  fill: true,
+                  tension: 0.32,
+                  pointRadius: 4,
+                  pointBackgroundColor: '#1F8A5B',
+                },
+              ],
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: {
+                legend: { display: false },
+              },
+              scales: {
+                y: { beginAtZero: true },
+              },
+            },
+          });
+        } catch (err) {
+          console.error('Savings growth chart error:', err);
+        }
+      }
+
+      function renderCharts(monthEntries) {
+        if (typeof Chart === 'undefined') return;
+
+        try {
+          const catCanvas = document.getElementById('categoryDoughnutChart');
+          const noCatMsg = document.getElementById('noCategoryChartMsg');
+
+          const expenseByCat = {};
+          monthEntries
+            .filter((e) => e.type === 'expense')
+            .forEach((e) => {
+              expenseByCat[e.category] = (expenseByCat[e.category] || 0) + Number(e.amount || 0);
+            });
+
+          const catLabels = Object.keys(expenseByCat);
+          const catValues = Object.values(expenseByCat);
+
+          if (categoryChartInstance) {
+            categoryChartInstance.destroy();
+            categoryChartInstance = null;
+          }
+
+          if (catCanvas && noCatMsg) {
+            if (catLabels.length === 0) {
+              catCanvas.classList.add('hidden');
+              noCatMsg.classList.remove('hidden');
+            } else {
+              catCanvas.classList.remove('hidden');
+              noCatMsg.classList.add('hidden');
+              categoryChartInstance = new Chart(catCanvas, {
+                type: 'doughnut',
+                data: {
+                  labels: catLabels,
+                  datasets: [
+                    {
+                      data: catValues,
+                      backgroundColor: catLabels.map((_, idx) => CHART_PALETTE[idx % CHART_PALETTE.length]),
+                      borderWidth: 2,
+                      borderColor: '#ffffff',
+                    },
+                  ],
+                },
+                options: {
+                  responsive: true,
+                  maintainAspectRatio: false,
+                  cutout: '62%',
+                  onClick: (_, elements) => {
+                    if (!elements || elements.length === 0) return;
+                    const clickedLabel = catLabels[elements[0].index];
+                    state.filters.category = clickedLabel;
+                    setActiveTab('transactions');
+                  },
+                  plugins: {
+                    legend: {
+                      position: 'right',
+                      labels: { boxWidth: 10, font: { size: 11 } },
+                    },
+                  },
+                },
+              });
+            }
+          }
+
+          const trendCanvas = document.getElementById('monthlyTrendChart');
+          if (trendCanvas) {
+            const trendLabels = [];
+            const incomeSeries = [];
+            const expenseSeries = [];
+
+            for (let offset = 5; offset >= 0; offset--) {
+              const d = new Date(state.selectedYear, state.selectedMonth - offset, 1);
+              const y = d.getFullYear();
+              const m = d.getMonth();
+              trendLabels.push(`${MONTH_NAMES[m]}`);
+              const pEntries = getEntriesForPeriod(y, m);
+              const inc = pEntries
+                .filter((e) => e.type === 'income' && !isSavingsWithdrawalEntry(e))
+                .reduce((s, e) => s + Number(e.amount || 0), 0);
+              const exp = pEntries
+                .filter((e) => e.type === 'expense')
+                .reduce((s, e) => s + Number(e.amount || 0), 0);
+              incomeSeries.push(inc);
+              expenseSeries.push(exp);
+            }
+
+            if (trendChartInstance) {
+              trendChartInstance.destroy();
+              trendChartInstance = null;
+            }
+
+            trendChartInstance = new Chart(trendCanvas, {
+              type: 'bar',
+              data: {
+                labels: trendLabels,
+                datasets: [
+                  {
+                    label: 'Income',
+                    data: incomeSeries,
+                    backgroundColor: '#1F8A5B',
+                    borderRadius: 6,
+                  },
+                  {
+                    label: 'Expenses',
+                    data: expenseSeries,
+                    backgroundColor: '#9A8A18',
+                    borderRadius: 6,
+                  },
+                ],
+              },
+              options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                  legend: {
+                    position: 'bottom',
+                    labels: { boxWidth: 10, font: { size: 11 } },
+                  },
+                },
+                scales: {
+                  y: { beginAtZero: true },
+                },
+              },
+            });
+          }
+        } catch (err) {
+          console.error('Charts render error:', err);
+        }
+      }
+
+      function renderProfileTab() {
+        const name = state.profile?.name || 'KeyCee’s SmartSplit L.';
+        const focus = state.profile?.focus || 'Personal Allocation Plan';
+        const goal = Number(state.profile?.monthlyIncomeGoal || 0);
+        const currency = state.profile?.currency || 'GH₵';
+
+        const initials = name
+          .split(/\s+/)
+          .filter(Boolean)
+          .slice(0, 2)
+          .map((w) => w[0].toUpperCase())
+          .join('') || 'KC';
+
+        setText('headerLogoInitials', initials);
+        setText('splashLogoInitials', initials);
+        setText('headerProfileInitials', initials);
+        setText('profileAvatarBadge', initials);
+        setText('profileDisplayTitle', name);
+        setText('profileDisplaySubtitle', `${focus} · Currency: ${currency}`);
+
+        const nameInput = document.getElementById('profileNameInput');
+        const roleInput = document.getElementById('profileRoleInput');
+        const goalInput = document.getElementById('profileIncomeGoalInput');
+        const currencySelect = document.getElementById('profileCurrencySelect');
+
+        if (nameInput && document.activeElement !== nameInput) nameInput.value = name;
+        if (roleInput && document.activeElement !== roleInput) roleInput.value = focus;
+        if (goalInput && document.activeElement !== goalInput) goalInput.value = goal > 0 ? String(goal) : '';
+        if (currencySelect && document.activeElement !== currencySelect) currencySelect.value = currency;
+
+        const monthEntries = getEntriesForPeriod(state.selectedYear, state.selectedMonth);
+        const monthIncome = monthEntries
+          .filter((e) => e.type === 'income' && !isSavingsWithdrawalEntry(e))
+          .reduce((sum, e) => sum + Number(e.amount || 0), 0);
+
+        setText(
+          'profileGoalProgressText',
+          goal > 0
+            ? `${formatMoney(monthIncome)} / ${formatMoney(goal)} (${Math.min(100, Math.round((monthIncome / goal) * 100))}%)`
+            : `${formatMoney(monthIncome)} earned this month`
+        );
+
+        const goalBarEl = document.getElementById('profileGoalProgressBar');
+        if (goalBarEl) {
+          const pct = goal > 0 ? Math.min(100, (monthIncome / goal) * 100) : monthIncome > 0 ? 100 : 0;
+          goalBarEl.style.width = `${pct}%`;
+        }
+      }
+
+      function render() {
+        updateGoogleDriveUi();
+        populateQuickAndFilterDropdowns();
+        const monthEntries = getEntriesForPeriod(state.selectedYear, state.selectedMonth);
+        renderSummaryCards(monthEntries);
+        renderAllocationSection(monthEntries);
+        renderTransactionsTab(monthEntries);
+        renderCharts(monthEntries);
+        renderSavingsTab();
+        renderProfileTab();
+      }
+
+      function setActiveTab(tabName) {
+        state.activeTab = tabName;
+        const views = {
+          dashboard: document.getElementById('viewDashboard'),
+          savings: document.getElementById('viewSavings'),
+          transactions: document.getElementById('viewTransactions'),
+          profile: document.getElementById('viewProfile'),
+        };
+
+        Object.entries(views).forEach(([key, el]) => {
+          if (!el) return;
+          const isMatch = key === tabName;
+          el.classList.toggle('hidden', !isMatch);
+          if (isMatch) {
+            el.classList.remove('ios-view-enter');
+            void el.offsetWidth;
+            el.classList.add('ios-view-enter');
+          }
+        });
+
+        document.querySelectorAll('.workspace-tab').forEach((btn) => {
+          const isSelected = btn.getAttribute('data-tab') === tabName;
+          btn.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+          if (isSelected) {
+            btn.classList.add('text-[#8A7B10]');
+            btn.classList.remove('text-[#5A6358]');
+          } else {
+            btn.classList.remove('text-[#8A7B10]');
+            btn.classList.add('text-[#5A6358]');
+          }
+        });
+
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      // Entry Modal Logic
+      function populateEntryCategorySelect(type, selectedCat = null) {
+        const select = document.getElementById('entryCategoryInput');
+        if (!select) return;
+        select.innerHTML = '';
+
+        if (type === 'income') {
+          INCOME_CATEGORIES.forEach((cat) => {
+            const opt = document.createElement('option');
+            opt.value = cat;
+            opt.textContent = cat;
+            select.appendChild(opt);
+          });
+          if (selectedCat && INCOME_CATEGORIES.includes(selectedCat)) {
+            select.value = selectedCat;
+          }
+        } else {
+          const groups = [
+            { label: '1. Needs (Essentials)', items: state.bucketItems.needs },
+            { label: '2. Wants (Lifestyle)', items: state.bucketItems.wants },
+            { label: '3. Savings & Investments', items: state.bucketItems.savings },
+          ];
+          groups.forEach((grp) => {
+            const optgroup = document.createElement('optgroup');
+            optgroup.label = grp.label;
+            grp.items.forEach((cat) => {
+              const opt = document.createElement('option');
+              opt.value = cat;
+              opt.textContent = cat;
+              optgroup.appendChild(opt);
+            });
+            select.appendChild(optgroup);
+          });
+
+          const allExp = getAllExpenseCategories();
+          if (selectedCat && allExp.includes(selectedCat)) {
+            select.value = selectedCat;
+          } else if (allExp.includes(state.lastExpenseCategory)) {
+            select.value = state.lastExpenseCategory;
+          }
+        }
+        updateSavingsCapNotice();
+      }
+
+      function renderQuickChips() {
+        const container = document.getElementById('quickCategoryChips');
+        if (!container) return;
+        const quickList = [
+          state.bucketItems.needs[0],
+          state.bucketItems.needs[1],
+          state.bucketItems.wants[0],
+          state.bucketItems.savings[0],
+        ].filter(Boolean);
+
+        container.innerHTML = quickList
+          .map(
+            (cat) => `
+            <button type="button" data-quick-chip="${escapeHtml(cat)}" class="key-trigger ios-spring-btn inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#F5F4EE] active:bg-[#F4F3E4] text-[#2C3016] text-[12px] font-semibold transition cursor-pointer">
+              <span class="key-symbol-badge text-[#8A7B10]">${svgIcon(getBucketIconName(getBucketForCategory(cat)), 'w-3 h-3')}</span>
+              <span>${escapeHtml(cat)}</span>
+            </button>
+          `
+          )
+          .join('');
+      }
+
+      function setEntryModalType(type, selectedCat = null) {
+        const typeInput = document.getElementById('entryTypeInput');
+        if (typeInput) typeInput.value = type;
+        const expBtn = document.getElementById('typeExpenseBtn');
+        const incBtn = document.getElementById('typeIncomeBtn');
+        const chipsWrap = document.getElementById('quickChipsContainer');
+
+        if (type === 'income') {
+          if (incBtn) incBtn.className = 'ios-spring-btn inline-flex items-center justify-center gap-1.5 py-1.5 rounded-[9px] text-[13px] font-semibold bg-white text-[#1F8A5B] shadow-xs cursor-pointer';
+          if (expBtn) expBtn.className = 'ios-spring-btn inline-flex items-center justify-center gap-1.5 py-1.5 rounded-[9px] text-[13px] font-semibold text-[#2C3016] cursor-pointer';
+          if (chipsWrap) chipsWrap.classList.add('hidden');
+        } else {
+          if (expBtn) expBtn.className = 'ios-spring-btn inline-flex items-center justify-center gap-1.5 py-1.5 rounded-[9px] text-[13px] font-semibold bg-white text-[#C93B3B] shadow-xs cursor-pointer';
+          if (incBtn) incBtn.className = 'ios-spring-btn inline-flex items-center justify-center gap-1.5 py-1.5 rounded-[9px] text-[13px] font-semibold text-[#2C3016] cursor-pointer';
+          if (chipsWrap) chipsWrap.classList.remove('hidden');
+        }
+
+        populateEntryCategorySelect(type, selectedCat);
+      }
+
+      function updateSavingsCapNotice() {
+        const banner = document.getElementById('savingsCapBanner');
+        if (!banner) return;
+        const type = document.getElementById('entryTypeInput')?.value || 'expense';
+        const category = document.getElementById('entryCategoryInput')?.value || '';
+        const dateVal = document.getElementById('entryDateInput')?.value || getDefaultDateForSelectedPeriod();
+        const editingId = document.getElementById('entryIdInput')?.value || null;
+
+        if (type !== 'expense' || getBucketForCategory(category) !== 'savings') {
+          banner.classList.add('hidden');
+          return;
+        }
+
+        const [y, m] = dateVal.split('-').map(Number);
+        if (!y || !m) {
+          banner.classList.add('hidden');
+          return;
+        }
+        const metrics = getSavingsMetricsForPeriod(y, m - 1, editingId);
+        banner.className = 'ios-banner-enter rounded-xl px-3.5 py-2.5 text-xs font-medium border bg-[#1F8A5B]/10 border-[#1F8A5B]/25 text-[#166341]';
+        banner.textContent = `Savings Cap (${state.split.savings}% of ${formatMoney(metrics.monthlyIncome)}): ${formatMoney(metrics.remainingSavingsCap)} remaining for ${MONTH_NAMES[m - 1]} ${y}.`;
+        banner.classList.remove('hidden');
+      }
+
+      function openEntryModal(entryToEdit = null) {
+        const modal = document.getElementById('entryModal');
+        const titleSpan = document.querySelector('#entryModalTitle span:last-child');
+        const errorMsg = document.getElementById('formErrorMsg');
+        if (errorMsg) errorMsg.classList.add('hidden');
+        applyDateInputBounds();
+        renderQuickChips();
+
+        if (entryToEdit) {
+          if (titleSpan) titleSpan.textContent = 'Edit Transaction';
+          document.getElementById('entryIdInput').value = entryToEdit.id;
+          document.getElementById('entryAmountInput').value = String(entryToEdit.amount);
+          document.getElementById('entryDateInput').value = entryToEdit.date;
+          document.getElementById('entryNoteInput').value = entryToEdit.note || '';
+          setEntryModalType(entryToEdit.type, entryToEdit.category);
+        } else {
+          if (titleSpan) titleSpan.textContent = 'Add Transaction';
+          document.getElementById('entryIdInput').value = '';
+          document.getElementById('entryAmountInput').value = '';
+          document.getElementById('entryDateInput').value = getDefaultDateForSelectedPeriod();
+          document.getElementById('entryNoteInput').value = '';
+          setEntryModalType('expense');
+        }
+
+        if (modal) modal.classList.remove('hidden');
+      }
+
+      function closeEntryModal() {
+        document.getElementById('entryModal')?.classList.add('hidden');
+      }
+
+      function handleSaveEntry(e) {
+        e.preventDefault();
+        const errorMsg = document.getElementById('formErrorMsg');
+        if (errorMsg) errorMsg.classList.add('hidden');
+
+        const id = document.getElementById('entryIdInput').value.trim();
+        const type = document.getElementById('entryTypeInput').value;
+        const amount = parseFloat(document.getElementById('entryAmountInput').value);
+        const category = document.getElementById('entryCategoryInput').value;
+        const date = document.getElementById('entryDateInput').value;
+        const note = document.getElementById('entryNoteInput').value.trim();
+
+        if (!Number.isFinite(amount) || amount <= 0) {
+          if (errorMsg) {
+            errorMsg.textContent = 'Please enter a valid positive amount.';
+            errorMsg.classList.remove('hidden');
+          }
+          return;
+        }
+        if (!date) {
+          if (errorMsg) {
+            errorMsg.textContent = 'Please select a valid date.';
+            errorMsg.classList.remove('hidden');
+          }
+          return;
+        }
+
+        const [ey] = date.split('-').map(Number);
+        const endYear = START_YEAR + ADDITIONAL_YEARS;
+        if (!ey || ey < START_YEAR || ey > endYear) {
+          if (errorMsg) {
+            errorMsg.textContent = `Date must be between ${START_YEAR} and ${endYear}.`;
+            errorMsg.classList.remove('hidden');
+          }
+          return;
+        }
+
+        if (type === 'expense' && getBucketForCategory(category) === 'savings') {
+          const [y, m] = date.split('-').map(Number);
+          const metrics = getSavingsMetricsForPeriod(y, m - 1, id || null);
+          if (amount > metrics.remainingSavingsCap + 0.005) {
+            if (errorMsg) {
+              errorMsg.textContent = `Exceeds ${state.split.savings}% monthly savings cap. Max available: ${formatMoney(metrics.remainingSavingsCap)}.`;
+              errorMsg.classList.remove('hidden');
+            }
+            return;
+          }
+        }
+
+        if (type === 'expense') {
+          state.lastExpenseCategory = category;
+        }
+
+        if (id) {
+          const idx = state.entries.findIndex((item) => item.id === id);
+          if (idx !== -1) {
+            state.entries[idx] = {
+              ...state.entries[idx],
+              type,
+              amount: Math.round(amount * 100) / 100,
+              category,
+              date,
+              note,
+            };
+          }
+          showBanner('Transaction updated.', 'success');
+        } else {
+          state.entries.unshift({
+            id: `tx-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            type,
+            amount: Math.round(amount * 100) / 100,
+            category,
+            date,
+            note,
+          });
+          showBanner('Transaction saved.', 'success');
+        }
+
+        saveToStorage();
+        closeEntryModal();
+        render();
+      }
+
+      function handleQuickExpenseSubmit(e) {
+        e.preventDefault();
+        const amountInput = document.getElementById('quickAmountInput');
+        const catSelect = document.getElementById('quickCategorySelect');
+        const noteInput = document.getElementById('quickNoteInput');
+
+        const amount = parseFloat(amountInput.value);
+        const category = catSelect.value;
+        const note = (noteInput?.value || '').trim();
+
+        if (!Number.isFinite(amount) || amount <= 0) {
+          showBanner('Enter a valid expense amount greater than 0.', 'error');
+          return;
+        }
+
+        const date = getDefaultDateForSelectedPeriod();
+        if (getBucketForCategory(category) === 'savings') {
+          const metrics = getSavingsMetricsForPeriod(state.selectedYear, state.selectedMonth);
+          if (amount > metrics.remainingSavingsCap + 0.005) {
+            showBanner(`Exceeds ${state.split.savings}% savings cap (${formatMoney(metrics.remainingSavingsCap)} remaining).`, 'error');
+            return;
+          }
+        }
+
+        state.lastExpenseCategory = category;
+        state.entries.unshift({
+          id: `tx-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          type: 'expense',
+          amount: Math.round(amount * 100) / 100,
+          category,
+          date,
+          note,
+        });
+
+        amountInput.value = '';
+        if (noteInput) noteInput.value = '';
+        saveToStorage();
+        render();
+        showBanner(`Logged ${formatMoney(amount)} under ${category}.`, 'success');
+      }
+
+      // Split Modal Logic
+      function openSplitModal() {
+        document.getElementById('splitModalErrorMsg')?.classList.add('hidden');
+        document.getElementById('splitNeedsInput').value = String(state.split.needs);
+        document.getElementById('splitWantsInput').value = String(state.split.wants);
+        document.getElementById('splitSavingsInput').value = String(state.split.savings);
+
+        document.getElementById('wantShareFamilyInput').value = String(state.split.wantsShares['Family Support & Remittances'] ?? 30);
+        document.getElementById('wantShareDiningInput').value = String(state.split.wantsShares['Dining Out & Social Outings'] ?? 25);
+        document.getElementById('wantSharePersonalInput').value = String(state.split.wantsShares['Personal Care, Clothing & Grooming'] ?? 20);
+        document.getElementById('wantShareSubsInput').value = String(state.split.wantsShares['Subscriptions, Hobbies & Buffer'] ?? 25);
+
+        document.getElementById('savTierEmergencyInput').value = String(state.split.savingsTiers['Emergency & Short-Term Savings'] ?? 40);
+        document.getElementById('savTierFixedInput').value = String(state.split.savingsTiers['Medium-Term Fixed Income'] ?? 35);
+        document.getElementById('savTierWealthInput').value = String(state.split.savingsTiers['Long-Term Wealth Growth'] ?? 25);
+
+        updateSplitModalBadges();
+        document.getElementById('splitModal')?.classList.remove('hidden');
+      }
+
+      function updateSplitModalBadges() {
+        const coreSum =
+          Number(document.getElementById('splitNeedsInput').value || 0) +
+          Number(document.getElementById('splitWantsInput').value || 0) +
+          Number(document.getElementById('splitSavingsInput').value || 0);
+
+        const wantsSum =
+          Number(document.getElementById('wantShareFamilyInput').value || 0) +
+          Number(document.getElementById('wantShareDiningInput').value || 0) +
+          Number(document.getElementById('wantSharePersonalInput').value || 0) +
+          Number(document.getElementById('wantShareSubsInput').value || 0);
+
+        const savSum =
+          Number(document.getElementById('savTierEmergencyInput').value || 0) +
+          Number(document.getElementById('savTierFixedInput').value || 0) +
+          Number(document.getElementById('savTierWealthInput').value || 0);
+
+        const coreBadge = document.getElementById('coreTotalBadge');
+        if (coreBadge) {
+          coreBadge.textContent = `Total: ${coreSum}%`;
+          coreBadge.className = `px-2 py-0.5 rounded-full text-xs font-bold tabular-nums ${
+            coreSum === 100 ? 'bg-[#1F8A5B]/15 text-[#1F8A5B]' : 'bg-[#C93B3B]/15 text-[#C93B3B]'
+          }`;
+        }
+
+        const wantsBadge = document.getElementById('wantsSubTotalBadge');
+        if (wantsBadge) {
+          wantsBadge.textContent = `Total: ${wantsSum}%`;
+          wantsBadge.className = `px-2 py-0.5 rounded-full text-xs font-bold tabular-nums ${
+            wantsSum === 100 ? 'bg-[#C67D16]/15 text-[#9A5D0B]' : 'bg-[#C93B3B]/15 text-[#C93B3B]'
+          }`;
+        }
+
+        const savBadge = document.getElementById('savingsSubTotalBadge');
+        if (savBadge) {
+          savBadge.textContent = `Total: ${savSum}%`;
+          savBadge.className = `px-2 py-0.5 rounded-full text-xs font-bold tabular-nums ${
+            savSum === 100 ? 'bg-[#1F8A5B]/15 text-[#1F8A5B]' : 'bg-[#C93B3B]/15 text-[#C93B3B]'
+          }`;
+        }
+      }
+
+      function handleSaveSplitSettings(e) {
+        e.preventDefault();
+        const errEl = document.getElementById('splitModalErrorMsg');
+        if (errEl) errEl.classList.add('hidden');
+
+        const needs = Number(document.getElementById('splitNeedsInput').value || 0);
+        const wants = Number(document.getElementById('splitWantsInput').value || 0);
+        const savings = Number(document.getElementById('splitSavingsInput').value || 0);
+
+        const wFam = Number(document.getElementById('wantShareFamilyInput').value || 0);
+        const wDin = Number(document.getElementById('wantShareDiningInput').value || 0);
+        const wPer = Number(document.getElementById('wantSharePersonalInput').value || 0);
+        const wSub = Number(document.getElementById('wantShareSubsInput').value || 0);
+
+        const sEm = Number(document.getElementById('savTierEmergencyInput').value || 0);
+        const sFix = Number(document.getElementById('savTierFixedInput').value || 0);
+        const sWea = Number(document.getElementById('savTierWealthInput').value || 0);
+
+        const showSplitErr = (msg) => {
+          if (!errEl) return;
+          errEl.textContent = msg;
+          errEl.classList.remove('hidden');
+        };
+
+        if (needs + wants + savings !== 100) {
+          showSplitErr('Core split percentages (Needs + Wants + Savings) must total 100%.');
+          return;
+        }
+        if (wFam + wDin + wPer + wSub !== 100) {
+          showSplitErr('Wants sub-shares must total 100%.');
+          return;
+        }
+        if (sEm + sFix + sWea !== 100) {
+          showSplitErr('Savings tier percentages must total 100%.');
+          return;
+        }
+
+        state.split.needs = needs;
+        state.split.wants = wants;
+        state.split.savings = savings;
+        state.split.wantsShares = {
+          ...state.split.wantsShares,
+          'Family Support & Remittances': wFam,
+          'Dining Out & Social Outings': wDin,
+          'Personal Care, Clothing & Grooming': wPer,
+          'Subscriptions, Hobbies & Buffer': wSub,
+        };
+        state.split.savingsTiers = {
+          ...state.split.savingsTiers,
+          'Emergency & Short-Term Savings': sEm,
+          'Medium-Term Fixed Income': sFix,
+          'Long-Term Wealth Growth': sWea,
+        };
+
+        saveToStorage();
+        document.getElementById('splitModal')?.classList.add('hidden');
+        render();
+        showBanner('Allocation split updated.', 'success');
+      }
+
+      // Manage Bucket Items Modal
+      function renderBucketItemsManagerLists() {
+        const container = document.getElementById('bucketItemsManagerLists');
+        if (!container) return;
+
+        const sections = [
+          { key: 'needs', title: '1. Needs (Essentials)', icon: 'key-shield', color: 'text-[#1B6B7A]' },
+          { key: 'wants', title: '2. Wants (Lifestyle)', icon: 'key-spark', color: 'text-[#9A5D0B]' },
+          { key: 'savings', title: '3. Savings & Investments', icon: 'key-vault', color: 'text-[#1F8A5B]' },
+        ];
+
+        container.innerHTML = sections
+          .map((sec) => {
+            const items = state.bucketItems[sec.key];
+            return `
+              <div class="rounded-2xl border border-[rgba(120,113,53,0.16)] p-3.5 space-y-2">
+                <p class="text-[11px] font-bold uppercase tracking-wider ${sec.color} inline-flex items-center gap-1.5">${svgIcon(sec.icon, 'w-3.5 h-3.5')}<span>${sec.title}</span></p>
+                <div class="space-y-1.5">
+                  ${items
+                    .map(
+                      (item) => `
+                      <div class="flex items-center justify-between gap-2 text-xs bg-[#F5F4EE] px-3 py-2 rounded-xl">
+                        <span class="font-medium text-[#171C16]">${escapeHtml(item)}</span>
+                        ${
+                          items.length > 1
+                            ? `<button type="button" data-remove-bucket="${sec.key}" data-remove-item="${escapeHtml(item)}" class="ios-spring-btn text-[#C93B3B] font-semibold cursor-pointer">Remove</button>`
+                            : '<span class="text-[10px] text-[#5A6358]">Min 1</span>'
+                        }
+                      </div>
+                    `
+                    )
+                    .join('')}
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+      }
+
+      function openManageItemsModal() {
+        document.getElementById('manageItemsErrorMsg')?.classList.add('hidden');
+        renderBucketItemsManagerLists();
+        document.getElementById('manageItemsModal')?.classList.remove('hidden');
+      }
+
+      // Withdraw Savings Modal
+      function openWithdrawSavingsModal() {
+        const stats = getAllTimeSavingsStats();
+        const select = document.getElementById('withdrawTierSelect');
+        const errEl = document.getElementById('withdrawErrorMsg');
+        if (errEl) errEl.classList.add('hidden');
+
+        if (select) {
+          select.innerHTML = state.bucketItems.savings
+            .map((tier) => {
+              const avail = stats.tierBalances[tier]?.net || 0;
+              return `<option value="${escapeHtml(tier)}">${escapeHtml(tier)} (${formatMoney(avail)} available)</option>`;
+            })
+            .join('');
+        }
+
+        document.getElementById('withdrawAmountInput').value = '';
+        document.getElementById('withdrawNoteInput').value = '';
+        document.getElementById('withdrawSavingsModal')?.classList.remove('hidden');
+      }
+
+      function handleWithdrawSavingsSubmit(e) {
+        e.preventDefault();
+        const errEl = document.getElementById('withdrawErrorMsg');
+        if (errEl) errEl.classList.add('hidden');
+
+        const tier = document.getElementById('withdrawTierSelect').value;
+        const amount = parseFloat(document.getElementById('withdrawAmountInput').value);
+        const note = document.getElementById('withdrawNoteInput').value.trim();
+
+        const stats = getAllTimeSavingsStats();
+        const avail = stats.tierBalances[tier]?.net || 0;
+
+        if (!Number.isFinite(amount) || amount <= 0) {
+          if (errEl) {
+            errEl.textContent = 'Enter a valid withdrawal amount.';
+            errEl.classList.remove('hidden');
+          }
+          return;
+        }
+        if (amount > avail + 0.005) {
+          if (errEl) {
+            errEl.textContent = `Insufficient balance in ${tier}. Available: ${formatMoney(avail)}.`;
+            errEl.classList.remove('hidden');
+          }
+          return;
+        }
+
+        state.entries.unshift({
+          id: `tx-sav-wd-${Date.now()}`,
+          type: 'income',
+          isSavingsWithdrawal: true,
+          savingsTier: tier,
+          amount: Math.round(amount * 100) / 100,
+          category: 'Savings Withdrawal',
+          date: getDefaultDateForSelectedPeriod(),
+          note: note ? `${tier}: ${note}` : `Withdrawn from ${tier}`,
+        });
+
+        saveToStorage();
+        document.getElementById('withdrawSavingsModal')?.classList.add('hidden');
+        render();
+        showBanner(`Withdrew ${formatMoney(amount)} from ${tier}.`, 'success');
+      }
+
+      function exportMonthCsv() {
+        const monthEntries = getEntriesForPeriod(state.selectedYear, state.selectedMonth);
+        const rows = [['Date', 'Type', 'Category', 'Amount', 'Note']];
+        monthEntries.forEach((e) => {
+          rows.push([
+            e.date,
+            e.type,
+            `"${String(e.category || '').replace(/"/g, '""')}"`,
+            String(e.amount || 0),
+            `"${String(e.note || '').replace(/"/g, '""')}"`,
+          ]);
+        });
+        const csvContent = rows.map((r) => r.join(',')).join('\n');
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `keycee-smartsplit-${state.selectedYear}-${String(state.selectedMonth + 1).padStart(2, '0')}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showBanner('CSV exported.', 'success');
+      }
+
+      function onElement(id, event, handler) {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener(event, handler);
+      }
+
+      function bindEvents() {
+        // Intro Splash dismiss
+        const splash = document.getElementById('introSplashOverlay');
+        const dismissSplash = () => {
+          if (!splash || splash.classList.contains('opacity-0')) return;
+          splash.classList.add('opacity-0', 'pointer-events-none');
+          setTimeout(() => splash.remove(), 350);
+        };
+        onElement('skipIntroSplashBtn', 'click', dismissSplash);
+        setTimeout(dismissSplash, 1450);
+
+        // Top-right Google Drive Sync Dot button action
+        onElement('topDriveSyncBadge', 'click', () => {
+          if (gdriveAccessToken) {
+            pushLedgerToGoogleDrive(false);
+          } else {
+            setActiveTab('profile');
+            setTimeout(() => {
+              document.getElementById('gdriveSyncSection')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              document.getElementById('gdriveClientIdInput')?.focus();
+            }, 180);
+          }
+        });
+
+        // Month & Year selectors
+        onElement('monthSelect', 'change', (e) => {
+          state.selectedMonth = Number(e.target.value);
+          render();
+          triggerSectionEnter(state.activeTab);
+        });
+        onElement('yearSelect', 'change', (e) => {
+          state.selectedYear = clampYearToSpan(Number(e.target.value));
+          e.target.value = String(state.selectedYear);
+          render();
+          triggerSectionEnter(state.activeTab);
+        });
+
+        // Key-jingle micro-interaction on key triggers
+        document.addEventListener('pointerdown', (e) => {
+          const trigger = e.target.closest('.key-trigger');
+          if (!trigger) return;
+          const badge = trigger.querySelector('.key-symbol-badge') || trigger;
+          jingleKeyBadge(badge);
+        }, { passive: true });
+
+        // Workspace Tabs
+        document.querySelectorAll('.workspace-tab').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            setActiveTab(btn.getAttribute('data-tab'));
+          });
+        });
+
+        // Overflow menu
+        onElement('moreActionsBtn', 'click', (e) => {
+          e.stopPropagation();
+          document.getElementById('moreActionsMenu')?.classList.toggle('hidden');
+        });
+        document.addEventListener('click', () => {
+          document.getElementById('moreActionsMenu')?.classList.add('hidden');
+        });
+
+        onElement('menuEditSplitBtn', 'click', openSplitModal);
+        onElement('menuManageItemsBtn', 'click', openManageItemsModal);
+        onElement('menuExportCsvBtn', 'click', exportMonthCsv);
+        onElement('menuLoadSampleBtn', 'click', () => {
+          state.entries = buildSampleTransactions();
+          saveToStorage();
+          render();
+          showBanner('Sample transactions loaded.', 'info');
+        });
+        onElement('menuClearAllBtn', 'click', () => {
+          state.entries = [];
+          saveToStorage();
+          render();
+          showBanner('All transactions cleared.', 'info');
+        });
+
+        // Quick Expense Form
+        onElement('quickExpenseForm', 'submit', handleQuickExpenseSubmit);
+
+        // All-Time Visibility Toggles
+        document.querySelectorAll('.alltime-toggle-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const key = btn.getAttribute('data-alltime-toggle');
+            state.allTimeHidden[key] = !state.allTimeHidden[key];
+            saveToStorage();
+            render();
+          });
+        });
+
+        // Allocation Card Buttons
+        onElement('editSplitSettingsBtn', 'click', openSplitModal);
+        onElement('manageNeedsBtn', 'click', openManageItemsModal);
+
+        // Add / Edit Entry Modal
+        onElement('openAddModalBtn', 'click', () => openEntryModal(null));
+        onElement('txTabAddBtn', 'click', () => openEntryModal(null));
+        onElement('closeEntryModalBtn', 'click', closeEntryModal);
+        onElement('cancelEntryBtn', 'click', closeEntryModal);
+        onElement('typeExpenseBtn', 'click', () => setEntryModalType('expense'));
+        onElement('typeIncomeBtn', 'click', () => setEntryModalType('income'));
+        onElement('entryCategoryInput', 'change', updateSavingsCapNotice);
+        onElement('entryDateInput', 'change', updateSavingsCapNotice);
+        onElement('entryForm', 'submit', handleSaveEntry);
+
+        onElement('quickCategoryChips', 'click', (e) => {
+          const chip = e.target.closest('[data-quick-chip]');
+          if (!chip) return;
+          const cat = chip.getAttribute('data-quick-chip');
+          const select = document.getElementById('entryCategoryInput');
+          if (select) {
+            select.value = cat;
+            updateSavingsCapNotice();
+          }
+        });
+
+        // Transactions Tab Filters & Row Actions
+        onElement('searchInput', 'input', (e) => {
+          state.filters.search = e.target.value;
+          renderTransactionsTab(getEntriesForPeriod(state.selectedYear, state.selectedMonth));
+        });
+        onElement('typeFilterSelect', 'change', (e) => {
+          state.filters.type = e.target.value;
+          renderTransactionsTab(getEntriesForPeriod(state.selectedYear, state.selectedMonth));
+        });
+        onElement('categoryFilterSelect', 'change', (e) => {
+          state.filters.category = e.target.value;
+          renderTransactionsTab(getEntriesForPeriod(state.selectedYear, state.selectedMonth));
+        });
+        onElement('clearFiltersBtn', 'click', () => {
+          state.filters = { search: '', type: 'all', category: 'all' };
+          document.getElementById('searchInput').value = '';
+          document.getElementById('typeFilterSelect').value = 'all';
+          document.getElementById('categoryFilterSelect').value = 'all';
+          renderTransactionsTab(getEntriesForPeriod(state.selectedYear, state.selectedMonth));
+        });
+
+        onElement('transactionList', 'click', (e) => {
+          const editBtn = e.target.closest('[data-edit-tx]');
+          if (editBtn) {
+            const id = editBtn.getAttribute('data-edit-tx');
+            const entry = state.entries.find((item) => item.id === id);
+            if (entry) openEntryModal(entry);
+            return;
+          }
+
+          const delBtn = e.target.closest('[data-delete-tx]');
+          if (delBtn) {
+            const id = delBtn.getAttribute('data-delete-tx');
+            state.entries = state.entries.filter((item) => item.id !== id);
+            saveToStorage();
+            render();
+            showBanner('Transaction deleted.', 'info');
+          }
+        });
+
+        // Split Modal
+        onElement('closeSplitModalBtn', 'click', () => document.getElementById('splitModal')?.classList.add('hidden'));
+        onElement('cancelSplitModalBtn', 'click', () => document.getElementById('splitModal')?.classList.add('hidden'));
+        onElement('resetDefaultSplitBtn', 'click', () => {
+          state.split = normalizeSplit(DEFAULT_SPLIT);
+          openSplitModal();
+        });
+        [
+          'splitNeedsInput',
+          'splitWantsInput',
+          'splitSavingsInput',
+          'wantShareFamilyInput',
+          'wantShareDiningInput',
+          'wantSharePersonalInput',
+          'wantShareSubsInput',
+          'savTierEmergencyInput',
+          'savTierFixedInput',
+          'savTierWealthInput',
+        ].forEach((inputId) => {
+          onElement(inputId, 'input', updateSplitModalBadges);
+        });
+        onElement('splitSettingsForm', 'submit', handleSaveSplitSettings);
+
+        // Manage Bucket Items Modal
+        onElement('closeManageItemsBtn', 'click', () => document.getElementById('manageItemsModal')?.classList.add('hidden'));
+        onElement('doneManageItemsBtn', 'click', () => document.getElementById('manageItemsModal')?.classList.add('hidden'));
+        onElement('addBucketItemForm', 'submit', (e) => {
+          e.preventDefault();
+          const bucket = document.getElementById('newItemBucketSelect').value;
+          const nameInput = document.getElementById('newItemNameInput');
+          const name = nameInput.value.trim();
+          const errEl = document.getElementById('manageItemsErrorMsg');
+          if (errEl) errEl.classList.add('hidden');
+
+          if (!name) return;
+          if (getAllExpenseCategories().some((c) => c.toLowerCase() === name.toLowerCase())) {
+            if (errEl) {
+              errEl.textContent = 'An item with this name already exists.';
+              errEl.classList.remove('hidden');
+            }
+            return;
+          }
+
+          state.bucketItems[bucket].push(name);
+          state.split = normalizeSplit(state.split);
+          nameInput.value = '';
+          saveToStorage();
+          renderBucketItemsManagerLists();
+          render();
+        });
+
+        onElement('bucketItemsManagerLists', 'click', (e) => {
+          const remBtn = e.target.closest('[data-remove-bucket]');
+          if (!remBtn) return;
+          const bucket = remBtn.getAttribute('data-remove-bucket');
+          const item = remBtn.getAttribute('data-remove-item');
+          if (state.bucketItems[bucket].length <= 1) return;
+
+          state.bucketItems[bucket] = state.bucketItems[bucket].filter((i) => i !== item);
+          state.split = normalizeSplit(state.split);
+          saveToStorage();
+          renderBucketItemsManagerLists();
+          render();
+        });
+
+        // Savings Withdrawal Modal
+        onElement('openWithdrawSavingsBtn', 'click', openWithdrawSavingsModal);
+        onElement('closeWithdrawSavingsBtn', 'click', () => document.getElementById('withdrawSavingsModal')?.classList.add('hidden'));
+        onElement('cancelWithdrawSavingsBtn', 'click', () => document.getElementById('withdrawSavingsModal')?.classList.add('hidden'));
+        onElement('withdrawSavingsForm', 'submit', handleWithdrawSavingsSubmit);
+
+        // Dismiss Feedback Banner
+        onElement('dismissFeedbackBtn', 'click', () => {
+          document.getElementById('feedbackBanner')?.classList.add('hidden');
+        });
+
+        // Profile Tab Actions
+        onElement('profileOpenSplitBtn', 'click', openSplitModal);
+        onElement('profileExportCsvBtn', 'click', exportMonthCsv);
+        onElement('profileSettingsForm', 'submit', (e) => {
+          e.preventDefault();
+          const nameVal = document.getElementById('profileNameInput')?.value.trim() || 'KeyCee’s SmartSplit L.';
+          const focusVal = document.getElementById('profileRoleInput')?.value.trim() || 'Personal Allocation Plan';
+          const goalVal = parseFloat(document.getElementById('profileIncomeGoalInput')?.value);
+          const currencyVal = document.getElementById('profileCurrencySelect')?.value || 'GH₵';
+          const clientIdVal = document.getElementById('gdriveClientIdInput')?.value.trim() || '';
+
+          state.profile = {
+            name: nameVal,
+            focus: focusVal,
+            monthlyIncomeGoal: Number.isFinite(goalVal) && goalVal >= 0 ? goalVal : 0,
+            currency: currencyVal,
+            gdriveClientId: clientIdVal,
+          };
+
+          saveToStorage();
+          render();
+          showBanner('Profile saved.', 'success');
+        });
+
+        // Google Drive Sync & JSON Backup Actions
+        onElement('gdriveConnectBtn', 'click', connectGoogleDrive);
+        onElement('gdrivePushBtn', 'click', () => pushLedgerToGoogleDrive(false));
+        onElement('gdrivePullBtn', 'click', () => pullLedgerFromGoogleDrive(false));
+
+        onElement('downloadBackupJsonBtn', 'click', () => {
+          const jsonStr = JSON.stringify(buildExportPayload(), null, 2);
+          const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8;' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = GDRIVE_FILE_NAME;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+          showBanner('Backup JSON saved — ready to upload to Google Drive.', 'success');
+        });
+
+        onElement('importBackupJsonInput', 'change', (e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            try {
+              const parsed = JSON.parse(String(reader.result || '{}'));
+              if (!parsed || !Array.isArray(parsed.entries)) {
+                showBanner('Invalid SmartSplit backup JSON file.', 'error');
+                return;
+              }
+              const preservedClientId = state.profile?.gdriveClientId || '';
+              applyLedgerPayload(parsed);
+              if (!state.profile.gdriveClientId && preservedClientId) {
+                state.profile.gdriveClientId = preservedClientId;
+              }
+              saveToStorage();
+              render();
+              showBanner('Backup JSON imported and saved.', 'success');
+            } catch (err) {
+              console.error('JSON import error:', err);
+              showBanner('Could not parse backup JSON file.', 'error');
+            } finally {
+              e.target.value = '';
+            }
+          };
+          reader.readAsText(file);
+        });
+      }
+
+      document.addEventListener('DOMContentLoaded', () => {
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./sw.js').catch((err) => {
+            console.warn('Service worker registration skipped:', err);
+          });
+        });
+      }
+
+        populateYearSelect();
+        applyDateInputBounds();
+        bindEvents();
+        initLocalStorage();
+      });
+    })();
+  </script>
+</body>
+</html>

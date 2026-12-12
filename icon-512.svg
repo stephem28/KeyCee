@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="kcGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B3A224"/>
+      <stop offset="100%" stop-color="#8A7B10"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#kcGrad)"/>
+  <text x="50%" y="53%" dominant-baseline="middle" text-anchor="middle" fill="#FFFFFF" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="184" font-weight="800" letter-spacing="-1">KC</text>
+</svg>
